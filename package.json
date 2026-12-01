@@ -15,5 +15,8 @@
     "check": "pnpm test && pnpm --filter @platform/web lint && pnpm --filter @platform/web typecheck && pnpm --filter @platform/mobile typecheck",
     "build:web": "pnpm --filter @platform/web build"
   },
-  "packageManager": "pnpm@10.34.9"
+  "packageManager": "pnpm@10.34.9",
+  "devDependencies": {
+    "supabase": "^3.4.0"
+  }
 }
