@@ -1,0 +1,6 @@
+digraph G { graph [bgcolor="white",pad=.12,ranksep=.34,nodesep=.22]; node [shape=box,style="rounded,filled",fillcolor="#EAF2F3",color="#007C83",fontname="DejaVu Sans",fontsize=10,margin=".14,.08"]; edge [color="#526473",fontname="DejaVu Sans",fontsize=9,arrowsize=.65]; web [label="Next.js web / SSR"]; mobile [label="Expo / React Native
+iOS + Android"]; api [label="Versioned API / TypeScript
+AuthZ + domain modules"]; auth [label="Managed identity"]; db [label="PostgreSQL
+RLS + migrations"]; media [label="Private object storage
+quarantine + delivery"]; worker [label="Background worker
+outbox + media processing"]; ext [label="Email / push providers"]; web->api; mobile->api; web->auth; mobile->auth; api->auth [label="verify tokens"]; api->db; api->media; db->worker; worker->media; worker->ext; }
