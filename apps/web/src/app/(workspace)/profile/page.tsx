@@ -3,7 +3,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { supabase } from '../../lib/supabase';
+import { supabase } from '../../../lib/supabase';
+import IdentityMediaManager from '../../../components/IdentityMediaManager';
 
 type Category = {
   id: string;
@@ -19,6 +20,18 @@ type Availability =
 type ProfileStatus = 'draft' | 'published' | 'archived';
 
 type ProfileAudience = 'public' | 'private';
+
+function getErrorMessage(error: unknown): string {
+  if (
+    error &&
+    typeof error === 'object' &&
+    'message' in error
+  ) {
+    return String(error.message);
+  }
+
+  return String(error);
+}
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -357,17 +370,7 @@ export default function ProfilePage() {
     }
   }
 
-  function getErrorMessage(error: unknown): string {
-    if (
-      error &&
-      typeof error === 'object' &&
-      'message' in error
-    ) {
-      return String(error.message);
-    }
 
-    return String(error);
-  }
 
   if (loading) {
     return (
@@ -389,13 +392,7 @@ export default function ProfilePage() {
   return (
     <main style={styles.container}>
 
-      <header style={styles.header}>
-        <h1 style={styles.brand}>RateCard.</h1>
 
-        <Link href="/dashboard" style={styles.backLink}>
-          Back to dashboard
-        </Link>
-      </header>
 
       <section style={styles.content}>
 
@@ -769,6 +766,18 @@ export default function ProfilePage() {
           </fieldset>
 
         </form>
+
+        {identityId ? (
+          <IdentityMediaManager
+            key={identityId}
+            identityId={identityId}
+            disabled={saving}
+          />
+        ) : (
+          <p style={styles.helper}>
+            Save your professional profile before uploading images.
+          </p>
+        )}
 
         {message && (
           <p

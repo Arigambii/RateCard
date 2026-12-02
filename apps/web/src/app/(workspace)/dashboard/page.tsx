@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { supabase } from '../../lib/supabase';
+
+import { supabase } from '../../../lib/supabase';
 
 type ApplicationUser = {
   id: string;
@@ -28,10 +29,65 @@ type Identity = {
   audience: string;
 };
 
+type WorkspaceModule = {
+  name: string;
+  description: string;
+  icon: string;
+  available: boolean;
+  href?: string;
+};
+
+const modules: WorkspaceModule[] = [
+  {
+    name: 'Portfolio',
+    description:
+      'Showcase your projects and creative work.',
+    icon: '01',
+    available: true,
+    href: '/portfolio',
+  },
+  {
+    name: 'Campaigns',
+    description:
+      'Manage your commercial collaborations.',
+    icon: '02',
+    available: false,
+  },
+  {
+    name: 'Rate card',
+    description:
+      'Define your services and professional pricing.',
+    icon: '03',
+    available: false,
+  },
+  {
+    name: 'Discover',
+    description:
+      'Find entrepreneurs, creatives and brands.',
+    icon: '04',
+    available: false,
+  },
+  {
+    name: 'Network',
+    description:
+      'Build meaningful professional relationships.',
+    icon: '05',
+    available: false,
+  },
+  {
+    name: 'Messages',
+    description:
+      'Communicate with your professional network.',
+    icon: '06',
+    available: false,
+  },
+];
+
 export default function DashboardPage() {
   const router = useRouter();
 
   const [email, setEmail] = useState('');
+
   const [account, setAccount] =
     useState<ApplicationUser | null>(null);
 
@@ -41,12 +97,18 @@ export default function DashboardPage() {
   const [identity, setIdentity] =
     useState<Identity | null>(null);
 
-  const [categoryCount, setCategoryCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [signingOut, setSigningOut] = useState(false);
-  const [error, setError] = useState('');
+  const [categoryCount, setCategoryCount] =
+    useState(0);
 
-  // Load authenticated account and professional profile.
+  const [loading, setLoading] =
+    useState(true);
+
+  const [error, setError] =
+    useState('');
+
+  // ==================================================
+  // LOAD AUTHENTICATED DASHBOARD
+  // ==================================================
 
   useEffect(() => {
     let mounted = true;
@@ -67,12 +129,14 @@ export default function DashboardPage() {
 
         setEmail(user.email || '');
 
-        const { data: userAccount, error: accountError } =
-          await supabase
-            .from('users')
-            .select('id, status, created_at')
-            .eq('auth_subject', user.id)
-            .single();
+        const {
+          data: userAccount,
+          error: accountError,
+        } = await supabase
+          .from('users')
+          .select('id, status, created_at')
+          .eq('auth_subject', user.id)
+          .single();
 
         if (accountError || !userAccount) {
           throw new Error(
@@ -81,50 +145,65 @@ export default function DashboardPage() {
         }
 
         if (userAccount.status !== 'active') {
-          throw new Error('Your account is not active.');
+          throw new Error(
+            'Your account is not active.'
+          );
         }
 
         if (!mounted) return;
 
         setAccount(userAccount);
 
-        // Retrieve the individual professional profile.
+        const {
+          data: profileData,
+          error: profileError,
+        } = await supabase
+          .from('individual_profiles')
+          .select('*')
+          .eq('user_id', userAccount.id)
+          .maybeSingle();
 
-        const { data: profileData, error: profileError } =
-          await supabase
-            .from('individual_profiles')
-            .select('*')
-            .eq('user_id', userAccount.id)
-            .maybeSingle();
-
-        if (profileError) throw profileError;
+        if (profileError) {
+          throw profileError;
+        }
 
         if (!mounted) return;
 
         if (profileData) {
           setProfile(profileData);
 
-          const { data: identityData, error: identityError } =
-            await supabase
-              .from('identities')
-              .select(
-                'id, handle, display_name, bio, status, audience'
-              )
-              .eq('id', profileData.identity_id)
-              .single();
+          const {
+            data: identityData,
+            error: identityError,
+          } = await supabase
+            .from('identities')
+            .select(
+              'id, handle, display_name, bio, status, audience'
+            )
+            .eq('id', profileData.identity_id)
+            .single();
 
-          if (identityError) throw identityError;
+          if (identityError) {
+            throw identityError;
+          }
 
-          const { count, error: categoryError } =
-            await supabase
-              .from('identity_categories')
-              .select('*', {
-                count: 'exact',
-                head: true,
-              })
-              .eq('identity_id', profileData.identity_id);
+          const {
+            count,
+            error: categoryError,
+          } = await supabase
+            .from('identity_categories')
+            .select('*', {
+              count: 'exact',
+              head: true,
+            })
+            .eq(
+              'identity_id',
+              profileData.identity_id
+            );
 
-          if (categoryError) throw categoryError;
+          if (categoryError) {
+            throw categoryError;
+          }
 
           if (!mounted) return;
 
@@ -140,6 +219,7 @@ export default function DashboardPage() {
               : 'Unable to load your workspace.'
           );
         }
+
       } finally {
         if (mounted) {
           setLoading(false);
@@ -149,16 +229,23 @@ export default function DashboardPage() {
 
     void loadDashboard();
 
-    const { data: { subscription } } =
-      supabase.auth.onAuthStateChange((event) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(
+      (event) => {
         if (event === 'SIGNED_OUT') {
           mounted = false;
+
+          setEmail('');
           setAccount(null);
           setIdentity(null);
           setProfile(null);
+          setCategoryCount(0);
+
           router.replace('/login');
         }
-      });
+      }
+    );
 
     return () => {
       mounted = false;
@@ -167,10 +254,14 @@ export default function DashboardPage() {
 
   }, [router]);
 
-  // Calculate professional profile completeness.
+  // ==================================================
+  // PROFILE COMPLETENESS
+  // ==================================================
 
   function getCompleteness(): number {
-    if (!identity || !profile) return 0;
+    if (!identity || !profile) {
+      return 0;
+    }
 
     const fields = [
       Boolean(identity.handle),
@@ -184,38 +275,24 @@ export default function DashboardPage() {
     ];
 
     return Math.round(
-      (fields.filter(Boolean).length / fields.length) * 100
+      (fields.filter(Boolean).length /
+        fields.length) *
+        100
     );
   }
 
-  // Sign out of the current device.
-
-  async function handleLogout() {
-    setSigningOut(true);
-    setError('');
-
-    try {
-      const { error } = await supabase.auth.signOut({
-        scope: 'local',
-      });
-
-      if (error) throw error;
-
-      router.replace('/login');
-
-    } catch {
-      setError('Unable to sign out. Please try again.');
-    } finally {
-      setSigningOut(false);
-    }
-  }
+  // ==================================================
+  // DISPLAY HELPERS
+  // ==================================================
 
   function getInitials(name: string) {
     return name
       .trim()
       .split(/\s+/)
       .slice(0, 2)
-      .map((part) => part.charAt(0).toUpperCase())
+      .map((part) =>
+        part.charAt(0).toUpperCase()
+      )
       .join('');
   }
 
@@ -223,10 +300,13 @@ export default function DashboardPage() {
     switch (value) {
       case 'available':
         return 'Available for work';
+
       case 'unavailable':
         return 'Currently unavailable';
+
       case 'open_to_collaborations':
         return 'Open to collaborations';
+
       default:
         return 'Not specified';
     }
@@ -234,99 +314,43 @@ export default function DashboardPage() {
 
   const completeness = getCompleteness();
 
+  const hasProfile = Boolean(
+    identity && profile
+  );
+
   const isPublic =
     identity?.status === 'published' &&
     identity?.audience === 'public';
 
-  const modules = [
-    {
-      name: 'Portfolio',
-      description: 'Showcase your projects and creative work.',
-      icon: '01',
-    },
-    {
-      name: 'Campaigns',
-      description: 'Manage your commercial collaborations.',
-      icon: '02',
-    },
-    {
-      name: 'Rate card',
-      description: 'Define your services and professional pricing.',
-      icon: '03',
-    },
-    {
-      name: 'Discover',
-      description: 'Find entrepreneurs, creatives and brands.',
-      icon: '04',
-    },
-    {
-      name: 'Network',
-      description: 'Build meaningful professional relationships.',
-      icon: '05',
-    },
-    {
-      name: 'Messages',
-      description: 'Communicate with your professional network.',
-      icon: '06',
-    },
-  ];
+  // ==================================================
+  // LOADING STATE
+  // ==================================================
 
   if (loading) {
     return (
       <main style={styles.container}>
-        <p>Loading your workspace...</p>
+
+        <p style={styles.loading}>
+          Loading your workspace...
+        </p>
+
       </main>
     );
   }
 
+  // ==================================================
+  // DASHBOARD CONTENT
+  // Navigation is provided by the workspace layout.
+  // ==================================================
+
   return (
     <main style={styles.container}>
 
-      {/* Main navigation */}
-
-      <header style={styles.header}>
-        <div style={styles.navigation}>
-
-          <Link href="/dashboard" style={styles.brand}>
-            RateCard.
-          </Link>
-
-          <nav
-            aria-label="Main navigation"
-            style={styles.navLinks}
-          >
-            <Link
-              href="/dashboard"
-              style={styles.activeNav}
-            >
-              Home
-            </Link>
-
-            <Link
-              href="/profile"
-              style={styles.navLink}
-            >
-              My profile
-            </Link>
-
-            <span style={styles.disabledNav}>Discover</span>
-            <span style={styles.disabledNav}>Network</span>
-            <span style={styles.disabledNav}>Messages</span>
-          </nav>
-
-          <button
-            onClick={handleLogout}
-            disabled={signingOut}
-            style={styles.secondaryButton}
-          >
-            {signingOut ? 'Signing out...' : 'Sign out'}
-          </button>
-
-        </div>
-      </header>
-
       {error && (
-        <p role="alert" style={styles.error}>
+        <p
+          role="alert"
+          style={styles.error}
+        >
           {error}
         </p>
       )}
@@ -367,7 +391,9 @@ export default function DashboardPage() {
                   <div style={styles.profileSummary}>
 
                     <div style={styles.avatar}>
-                      {getInitials(identity.display_name)}
+                      {getInitials(
+                        identity.display_name
+                      )}
                     </div>
 
                     <div style={{ minWidth: 0 }}>
@@ -386,22 +412,30 @@ export default function DashboardPage() {
                       </p>
 
                     </div>
+
                   </div>
 
                   <p style={styles.location}>
                     {[
                       profile.city,
                       profile.country_code,
-                    ].filter(Boolean).join(', ')}
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
                   </p>
 
                   <p style={styles.availability}>
-                    {getAvailability(profile.availability)}
+                    {getAvailability(
+                      profile.availability
+                    )}
                   </p>
 
                   <div style={styles.divider} />
 
+                  {/* Publication status */}
+
                   <div style={styles.statusRow}>
+
                     <span style={styles.label}>
                       Profile status
                     </span>
@@ -409,9 +443,11 @@ export default function DashboardPage() {
                     <span
                       style={{
                         ...styles.statusBadge,
+
                         backgroundColor: isPublic
                           ? '#dcfce7'
                           : '#f0f1ed',
+
                         color: isPublic
                           ? '#166534'
                           : '#526258',
@@ -425,7 +461,10 @@ export default function DashboardPage() {
                             ? 'Published - private'
                             : 'Private draft'}
                     </span>
+
                   </div>
+
+                  {/* Profile completeness */}
 
                   <div style={styles.completenessRow}>
 
@@ -433,7 +472,9 @@ export default function DashboardPage() {
                       Basic profile completeness
                     </span>
 
-                    <strong>{completeness}%</strong>
+                    <strong>
+                      {completeness}%
+                    </strong>
 
                   </div>
 
@@ -445,13 +486,17 @@ export default function DashboardPage() {
                     aria-valuemax={100}
                     style={styles.progressTrack}
                   >
+
                     <div
                       style={{
                         ...styles.progressFill,
                         width: `${completeness}%`,
                       }}
                     />
+
                   </div>
+
+                  {/* Professional profile actions */}
 
                   <div style={styles.actionRow}>
 
@@ -460,6 +505,13 @@ export default function DashboardPage() {
                       style={styles.primaryButton}
                     >
                       Edit profile
+                    </Link>
+
+                    <Link
+                      href="/portfolio"
+                      style={styles.secondaryButton}
+                    >
+                      Manage portfolio
                     </Link>
 
                     {isPublic && (
@@ -477,8 +529,8 @@ export default function DashboardPage() {
 
                   {isPublic && (
                     <p style={styles.helper}>
-                      Your professional profile is publicly
-                      accessible.
+                      Your professional profile is
+                      publicly accessible.
                     </p>
                   )}
 
@@ -492,8 +544,9 @@ export default function DashboardPage() {
 
                   <p style={styles.description}>
                     Create your professional identity,
-                    showcase your capabilities and establish
-                    your presence within the RateCard network.
+                    showcase your capabilities and
+                    establish your presence within
+                    the RateCard network.
                   </p>
 
                   <Link
@@ -504,8 +557,8 @@ export default function DashboardPage() {
                   </Link>
 
                   <p style={styles.helper}>
-                    Your profile remains private until you
-                    choose to publish it.
+                    Your profile remains private
+                    until you choose to publish it.
                   </p>
 
                 </>
@@ -521,13 +574,26 @@ export default function DashboardPage() {
                 Account information
               </h2>
 
-              <p style={styles.label}>Email address</p>
-              <p style={styles.value}>{email}</p>
+              <p style={styles.label}>
+                Email address
+              </p>
 
-              <p style={styles.label}>Account status</p>
-              <p style={styles.activeStatus}>Active</p>
+              <p style={styles.value}>
+                {email}
+              </p>
 
-              <p style={styles.label}>Member since</p>
+              <p style={styles.label}>
+                Account status
+              </p>
+
+              <p style={styles.activeStatus}>
+                Active
+              </p>
+
+              <p style={styles.label}>
+                Member since
+              </p>
+
               <p style={styles.value}>
                 {new Date(
                   account.created_at
@@ -537,13 +603,16 @@ export default function DashboardPage() {
               <p style={styles.label}>
                 Professional classifications
               </p>
-              <p style={styles.value}>{categoryCount}</p>
+
+              <p style={styles.value}>
+                {categoryCount}
+              </p>
 
             </section>
 
           </div>
 
-          {/* Future platform functionality */}
+          {/* Workspace modules */}
 
           <section style={styles.modulesSection}>
 
@@ -552,16 +621,23 @@ export default function DashboardPage() {
             </h2>
 
             <p style={styles.description}>
-              Everything you need to build and manage your
-              professional presence.
+              Everything you need to build and
+              manage your professional presence.
             </p>
 
             <div style={styles.moduleGrid}>
 
               {modules.map((module) => (
+
                 <article
                   key={module.name}
-                  style={styles.moduleCard}
+                  style={{
+                    ...styles.moduleCard,
+
+                    border: module.available
+                      ? '1px solid #9ab1a2'
+                      : '1px solid #d3d8d0',
+                  }}
                 >
 
                   <div style={styles.moduleTop}>
@@ -570,9 +646,15 @@ export default function DashboardPage() {
                       {module.icon}
                     </span>
 
-                    <span style={styles.comingSoon}>
-                      Coming soon
-                    </span>
+                    {module.available ? (
+                      <span style={styles.moduleAvailable}>
+                        Available
+                      </span>
+                    ) : (
+                      <span style={styles.comingSoon}>
+                        Coming soon
+                      </span>
+                    )}
 
                   </div>
 
@@ -584,7 +666,43 @@ export default function DashboardPage() {
                     {module.description}
                   </p>
 
+                  {module.available &&
+                    module.href && (
+
+                      <div style={styles.moduleActions}>
+
+                        {hasProfile ? (
+                          <Link
+                            href={module.href}
+                            style={styles.primaryButton}
+                          >
+                            Manage portfolio
+                          </Link>
+                        ) : (
+                          <>
+
+                            <p style={styles.helper}>
+                              Create your professional
+                              profile before adding
+                              portfolio projects.
+                            </p>
+
+                            <Link
+                              href="/profile"
+                              style={styles.secondaryButton}
+                            >
+                              Create profile
+                            </Link>
+
+                          </>
+                        )}
+
+                      </div>
+
+                    )}
+
                 </article>
+
               ))}
 
             </div>
@@ -602,58 +720,30 @@ export default function DashboardPage() {
   );
 }
 
+// ==================================================
+// DASHBOARD STYLES
+// ==================================================
+
 const styles = {
   container: {
-    minHeight: '100vh',
     backgroundColor: '#f6f5ef',
     color: '#18241e',
+    width: '100%',
+    minWidth: 0,
   },
-  header: {
-    backgroundColor: '#ffffff',
-    borderBottom: '1px solid #d3d8d0',
-    padding: '20px 24px',
-  },
-  navigation: {
-    maxWidth: '1200px',
-    margin: '0 auto',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap' as const,
-    gap: '24px',
-  },
-  brand: {
-    fontSize: '28px',
-    fontWeight: 700,
-    color: '#18241e',
-    textDecoration: 'none',
-  },
-  navLinks: {
-    display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'wrap' as const,
-    gap: '24px',
-  },
-  navLink: {
-    fontSize: '14px',
+
+  loading: {
+    padding: '24px',
     color: '#526258',
-    textDecoration: 'none',
+    fontSize: '15px',
   },
-  activeNav: {
-    fontSize: '14px',
-    color: '#183e2e',
-    fontWeight: 700,
-    textDecoration: 'none',
-  },
-  disabledNav: {
-    fontSize: '14px',
-    color: '#a0a8a2',
-  },
+
   content: {
     maxWidth: '1200px',
     margin: '0 auto',
-    padding: '48px 24px',
+    padding: '40px 24px',
   },
+
   eyebrow: {
     fontSize: '11px',
     letterSpacing: '2px',
@@ -661,18 +751,21 @@ const styles = {
     color: '#526258',
     marginBottom: '16px',
   },
+
   heading: {
     fontSize: 'clamp(30px, 5vw, 46px)',
     fontWeight: 600,
     lineHeight: '1.2',
     marginBottom: '12px',
   },
+
   description: {
     fontSize: '15px',
     lineHeight: '1.7',
     color: '#526258',
     marginBottom: '20px',
   },
+
   dashboardGrid: {
     display: 'grid',
     gridTemplateColumns:
@@ -680,6 +773,7 @@ const styles = {
     gap: '20px',
     marginTop: '32px',
   },
+
   card: {
     backgroundColor: '#ffffff',
     border: '1px solid #d3d8d0',
@@ -687,16 +781,19 @@ const styles = {
     padding: '28px',
     minWidth: 0,
   },
+
   cardHeading: {
     fontSize: '21px',
     fontWeight: 600,
     marginBottom: '24px',
   },
+
   profileSummary: {
     display: 'flex',
     alignItems: 'center',
     gap: '18px',
   },
+
   avatar: {
     flexShrink: 0,
     width: '76px',
@@ -710,16 +807,19 @@ const styles = {
     fontSize: '26px',
     fontWeight: 600,
   },
+
   profileName: {
     fontSize: '23px',
     fontWeight: 600,
     overflowWrap: 'anywhere' as const,
   },
+
   handle: {
     fontSize: '13px',
     color: '#858d88',
     marginTop: '4px',
   },
+
   profileHeadline: {
     fontSize: '14px',
     color: '#526258',
@@ -727,40 +827,49 @@ const styles = {
     lineHeight: '1.5',
     overflowWrap: 'anywhere' as const,
   },
+
   location: {
     fontSize: '13px',
     color: '#526258',
     marginTop: '20px',
   },
+
   availability: {
     fontSize: '13px',
     color: '#526258',
     marginTop: '8px',
     fontWeight: 500,
   },
+
   divider: {
     borderTop: '1px solid #e3e8e2',
     margin: '24px 0',
   },
+
   statusRow: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: '12px',
     marginBottom: '24px',
   },
+
   statusBadge: {
     padding: '6px 12px',
     borderRadius: '20px',
     fontSize: '12px',
     fontWeight: 600,
   },
+
   completenessRow: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: '10px',
     fontSize: '14px',
+    gap: '12px',
   },
+
   progressTrack: {
     width: '100%',
     height: '8px',
@@ -768,17 +877,20 @@ const styles = {
     borderRadius: '10px',
     overflow: 'hidden',
   },
+
   progressFill: {
     height: '100%',
     backgroundColor: '#183e2e',
     borderRadius: '10px',
   },
+
   actionRow: {
     display: 'flex',
     flexWrap: 'wrap' as const,
     gap: '12px',
     marginTop: '24px',
   },
+
   primaryButton: {
     display: 'inline-block',
     backgroundColor: '#183e2e',
@@ -790,6 +902,7 @@ const styles = {
     fontWeight: 600,
     textAlign: 'center' as const,
   },
+
   secondaryButton: {
     display: 'inline-block',
     backgroundColor: '#ffffff',
@@ -803,60 +916,71 @@ const styles = {
     cursor: 'pointer',
     textAlign: 'center' as const,
   },
+
   helper: {
     fontSize: '12px',
     color: '#526258',
     lineHeight: '1.6',
     marginTop: '16px',
   },
+
   emptyHeading: {
     fontSize: '26px',
     fontWeight: 600,
     marginBottom: '16px',
     lineHeight: '1.3',
   },
+
   label: {
     fontSize: '13px',
     color: '#526258',
     marginBottom: '6px',
   },
+
   value: {
     fontSize: '16px',
     marginBottom: '24px',
     overflowWrap: 'anywhere' as const,
   },
+
   activeStatus: {
     fontSize: '15px',
     color: '#15803d',
     fontWeight: 600,
     marginBottom: '24px',
   },
+
   modulesSection: {
     marginTop: '48px',
   },
+
   sectionHeading: {
     fontSize: '28px',
     fontWeight: 600,
     marginBottom: '12px',
   },
+
   moduleGrid: {
     display: 'grid',
     gridTemplateColumns:
       'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
     gap: '20px',
   },
+
   moduleCard: {
     backgroundColor: '#ffffff',
-    border: '1px solid #d3d8d0',
     borderRadius: '14px',
     padding: '24px',
+    minWidth: 0,
   },
+
   moduleTop: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: '24px',
   },
+
   moduleNumber: {
     display: 'flex',
     alignItems: 'center',
@@ -869,20 +993,38 @@ const styles = {
     fontSize: '14px',
     fontWeight: 600,
   },
+
+  moduleAvailable: {
+    fontSize: '11px',
+    color: '#15803d',
+    fontWeight: 600,
+  },
+
   comingSoon: {
     fontSize: '11px',
     color: '#858d88',
   },
+
   moduleHeading: {
     fontSize: '20px',
     fontWeight: 600,
     marginBottom: '10px',
   },
+
   moduleDescription: {
     fontSize: '14px',
     lineHeight: '1.6',
     color: '#526258',
   },
+
+  moduleActions: {
+    display: 'flex',
+    flexDirection: 'column' as const,
+    alignItems: 'flex-start',
+    gap: '12px',
+    marginTop: '20px',
+  },
+
   footer: {
     borderTop: '1px solid #d3d8d0',
     marginTop: '40px',
@@ -890,6 +1032,7 @@ const styles = {
     fontSize: '12px',
     color: '#858d88',
   },
+
   error: {
     maxWidth: '1200px',
     margin: '24px auto',

@@ -3,7 +3,19 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+
 import { supabase } from '../../../lib/supabase';
+import PublicPortfolio from '../../../components/PublicPortfolio';
+
+type IdentityMedia = {
+  media_type: 'avatar' | 'cover';
+  storage_path: string;
+  alt_text: string | null;
+};
+
+type SignedIdentityMedia = IdentityMedia & {
+  signedUrl: string;
+};
 
 type Category = {
   id: string;
@@ -23,121 +35,398 @@ type PublicProfile = {
   categories: Category[];
 };
 
+const SIGNED_URL_EXPIRY = 300;
+const REFRESH_INTERVAL = 60000;
+
+// ==================================================
+// RETRIEVE PUBLIC IDENTITY MEDIA
+// ==================================================
+
+async function loadPublicIdentityMedia(
+  handle: string,
+  identityId: string
+): Promise<SignedIdentityMedia[]> {
+  try {
+    const { data, error } = await supabase.rpc(
+      'get_public_identity_media',
+      {
+        p_handle: handle,
+      }
+    );
+
+    if (error || !Array.isArray(data)) {
+      return [];
+    }
+
+    const records = (data as IdentityMedia[]).filter(
+      (item) =>
+        (
+          item.media_type === 'avatar' ||
+          item.media_type === 'cover'
+        ) &&
+        typeof item.storage_path === 'string' &&
+        item.storage_path.startsWith(
+          `${identityId}/${item.media_type}/`
+        )
+    );
+
+    const images = await Promise.all(
+      records.map(
+        async (
+          item
+        ): Promise<SignedIdentityMedia | null> => {
+          try {
+            const {
+              data: signed,
+              error: signError,
+            } = await supabase.storage
+              .from('identity-media')
+              .createSignedUrl(
+                item.storage_path,
+                SIGNED_URL_EXPIRY
+              );
+
+            if (
+              signError ||
+              !signed?.signedUrl
+            ) {
+              return null;
+            }
+
+            return {
+              ...item,
+              signedUrl: signed.signedUrl,
+            };
+
+          } catch {
+            return null;
+          }
+        }
+      )
+    );
+
+    return images.filter(
+      (item): item is SignedIdentityMedia =>
+        item !== null
+    );
+
+  } catch {
+    return [];
+  }
+}
+
+// ==================================================
+// PUBLIC PROFILE PAGE
+// ==================================================
+
 export default function PublicProfilePage() {
   const params = useParams<{ handle: string }>();
   const handle = params.handle;
 
-  const [profile, setProfile] = useState<PublicProfile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [shareMessage, setShareMessage] = useState('');
+  const [profile, setProfile] =
+    useState<PublicProfile | null>(null);
+
+  const [identityMedia, setIdentityMedia] =
+    useState<SignedIdentityMedia[]>([]);
+
+  const [loading, setLoading] =
+    useState(true);
+
+  const [error, setError] =
+    useState('');
+
+  const [shareMessage, setShareMessage] =
+    useState('');
+
+  const [refreshKey, setRefreshKey] =
+    useState(0);
+
+  // ==================================================
+  // LOAD PUBLIC PROFESSIONAL PROFILE
+  // ==================================================
 
   useEffect(() => {
     let mounted = true;
+    let requestInProgress = false;
 
-    async function loadProfile() {
-      setLoading(true);
+    async function loadProfile(
+      initialLoad = false
+    ) {
+      if (
+        !mounted ||
+        requestInProgress
+      ) {
+        return;
+      }
+
+      requestInProgress = true;
+
+      if (initialLoad) {
+        setLoading(true);
+        setProfile(null);
+        setIdentityMedia([]);
+        setShareMessage('');
+      }
+
       setError('');
-      setProfile(null);
 
       try {
-        const { data, error } = await supabase.rpc(
-          'get_public_profile',
-          { p_handle: handle }
-        );
+        const { data, error } =
+          await supabase.rpc(
+            'get_public_profile',
+            {
+              p_handle: handle,
+            }
+          );
 
         if (error) throw error;
 
         if (!mounted) return;
 
-        if (!data || data.length === 0) {
+        if (
+          !Array.isArray(data) ||
+          data.length === 0
+        ) {
           setProfile(null);
+          setIdentityMedia([]);
           return;
         }
 
-        setProfile(data[0]);
+        const record = data[0] as PublicProfile;
+
+        const images =
+          await loadPublicIdentityMedia(
+            handle,
+            record.identity_id
+          );
+
+        if (!mounted) return;
+
+        setIdentityMedia(images);
+
+        setProfile({
+          ...record,
+
+          categories: Array.isArray(
+            record.categories
+          )
+            ? record.categories
+            : [],
+        });
 
       } catch {
         if (mounted) {
-          setError('Unable to retrieve this professional profile.');
+          setProfile(null);
+          setIdentityMedia([]);
+
+          setError(
+            'Unable to retrieve this professional profile.'
+          );
         }
+
       } finally {
+        requestInProgress = false;
+
         if (mounted) {
           setLoading(false);
         }
       }
     }
 
-    void loadProfile();
+    // Schedule the initial request outside the
+    // synchronous effect execution.
+
+    const initialTimer = window.setTimeout(() => {
+      void loadProfile(true);
+    }, 0);
+
+    // Revalidate profile visibility and renew
+    // signed image URLs every 60 seconds.
+
+    const interval = window.setInterval(() => {
+      void loadProfile();
+    }, REFRESH_INTERVAL);
+
+    // Revalidate when the visitor returns to the page.
+
+    function handleVisibilityChange() {
+      if (
+        document.visibilityState === 'visible'
+      ) {
+        void loadProfile();
+      }
+    }
+
+    document.addEventListener(
+      'visibilitychange',
+      handleVisibilityChange
+    );
 
     return () => {
       mounted = false;
+
+      window.clearTimeout(initialTimer);
+      window.clearInterval(interval);
+
+      document.removeEventListener(
+        'visibilitychange',
+        handleVisibilityChange
+      );
     };
-  }, [handle]);
+
+  }, [handle, refreshKey]);
+
+  // ==================================================
+  // PROFILE SHARING
+  // ==================================================
 
   async function shareProfile() {
     try {
-      await navigator.clipboard.writeText(window.location.href);
-      setShareMessage('Profile link copied.');
+      await navigator.clipboard.writeText(
+        window.location.href
+      );
+
+      setShareMessage(
+        'Profile link copied.'
+      );
+
     } catch {
-      setShareMessage('Copy the profile URL from your browser.');
+      setShareMessage(
+        'Copy the profile URL from your browser.'
+      );
     }
   }
 
-  function getAvailability(value: string) {
+  // ==================================================
+  // IMAGE ERROR HANDLING
+  // ==================================================
+
+  function markImageUnavailable(
+    image: SignedIdentityMedia
+  ) {
+    setIdentityMedia((previous) =>
+      previous.filter(
+        (item) =>
+          item.signedUrl !== image.signedUrl
+      )
+    );
+  }
+
+  // ==================================================
+  // DISPLAY HELPERS
+  // ==================================================
+
+  function getAvailability(
+    value: string
+  ): string {
     switch (value) {
       case 'available':
         return 'Available for work';
+
       case 'open_to_collaborations':
         return 'Open to collaborations';
+
       case 'unavailable':
         return 'Currently unavailable';
+
       default:
-        return '';
+        return 'Availability not specified';
     }
   }
 
-  function getInitials(name: string) {
+  function getInitials(
+    name: string
+  ): string {
     return name
       .trim()
       .split(/\s+/)
       .slice(0, 2)
-      .map((part) => part.charAt(0).toUpperCase())
+      .map((part) =>
+        part.charAt(0).toUpperCase()
+      )
       .join('');
   }
 
-  function getCountry(code: string | null) {
+  function getCountry(
+    code: string | null
+  ): string {
     if (!code) return '';
 
     try {
-      return new Intl.DisplayNames(['en'], {
-        type: 'region',
-      }).of(code.trim()) || code;
+      return (
+        new Intl.DisplayNames(['en'], {
+          type: 'region',
+        }).of(code.trim()) || code
+      );
+
     } catch {
       return code;
     }
   }
 
-  if (loading) {
+  // ==================================================
+  // LOADING SCREEN
+  // ==================================================
+
+  if (
+    loading ||
+    (
+      profile &&
+      profile.handle.toLowerCase() !==
+        handle.toLowerCase()
+    )
+  ) {
     return (
       <main style={styles.container}>
-        <p>Loading professional profile...</p>
+
+        <header style={styles.header}>
+
+          <Link
+            href="/"
+            style={styles.brand}
+          >
+            RateCard.
+          </Link>
+
+        </header>
+
+        <section style={styles.emptyPage}>
+
+          <p style={styles.description}>
+            Loading professional profile...
+          </p>
+
+        </section>
+
       </main>
     );
   }
 
+  // ==================================================
+  // PRIVATE OR UNAVAILABLE PROFILE
+  // ==================================================
+
   if (error || !profile) {
     return (
       <main style={styles.container}>
+
         <header style={styles.header}>
-          <Link href="/" style={styles.brand}>
+
+          <Link
+            href="/"
+            style={styles.brand}
+          >
             RateCard.
           </Link>
+
         </header>
 
         <section style={styles.emptyPage}>
+
           <h1 style={styles.name}>
-            {error ? 'Something went wrong.' : 'Profile unavailable.'}
+            {error
+              ? 'Something went wrong.'
+              : 'Profile unavailable.'}
           </h1>
 
           <p style={styles.description}>
@@ -145,69 +434,183 @@ export default function PublicProfilePage() {
               'This profile does not exist or is not publicly available.'}
           </p>
 
-          <Link href="/" style={styles.textLink}>
+          {error && (
+            <button
+              type="button"
+              onClick={() =>
+                setRefreshKey(
+                  (previous) => previous + 1
+                )
+              }
+              style={styles.secondaryButton}
+            >
+              Try again
+            </button>
+          )}
+
+          <Link
+            href="/"
+            style={styles.textLink}
+          >
             Return to RateCard
           </Link>
+
         </section>
+
       </main>
     );
   }
 
+  // ==================================================
+  // PREPARE PROFILE INFORMATION
+  // ==================================================
+
   const location = [
     profile.city,
     getCountry(profile.country_code),
-  ].filter(Boolean).join(', ');
+  ]
+    .filter(Boolean)
+    .join(', ');
 
-  const professions = profile.categories.filter(
-    (category) => category.kind === 'profession'
+  const professions =
+    profile.categories.filter(
+      (category) =>
+        category.kind === 'profession'
+    );
+
+  const industries =
+    profile.categories.filter(
+      (category) =>
+        category.kind === 'industry'
+    );
+
+  const avatar = identityMedia.find(
+    (item) =>
+      item.media_type === 'avatar' &&
+      item.storage_path.startsWith(
+        `${profile.identity_id}/avatar/`
+      )
   );
 
-  const industries = profile.categories.filter(
-    (category) => category.kind === 'industry'
+  const cover = identityMedia.find(
+    (item) =>
+      item.media_type === 'cover' &&
+      item.storage_path.startsWith(
+        `${profile.identity_id}/cover/`
+      )
   );
+
+  const unavailable =
+    profile.availability === 'unavailable';
+
+  // ==================================================
+  // PUBLIC PROFESSIONAL PROFILE
+  // ==================================================
 
   return (
     <main style={styles.container}>
 
-      {/* Navigation */}
+      {/* Main navigation */}
 
       <header style={styles.header}>
-        <Link href="/" style={styles.brand}>
+
+        <Link
+          href="/"
+          style={styles.brand}
+        >
           RateCard.
         </Link>
 
         <div style={styles.navigation}>
-          <Link href="/login" style={styles.textLink}>
+
+          <Link
+            href="/login"
+            style={styles.textLink}
+          >
             Sign in
           </Link>
 
-          <Link href="/register" style={styles.primaryButton}>
+          <Link
+            href="/register"
+            style={styles.primaryButton}
+          >
             Join RateCard
           </Link>
+
         </div>
+
       </header>
 
       <section style={styles.content}>
 
-        {/* Profile header */}
+        {/* Professional identity */}
 
         <div style={styles.profileCard}>
 
+          {/* Cover image */}
+
           <div style={styles.cover}>
-            <p style={styles.coverLabel}>
-              THE INDEPENDENT ECONOMY
-            </p>
+
+            {cover ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                key={cover.signedUrl}
+                src={cover.signedUrl}
+                alt={
+                  cover.alt_text ||
+                  `${profile.display_name}'s cover image`
+                }
+                style={styles.coverImage}
+                onError={() =>
+                  markImageUnavailable(cover)
+                }
+              />
+            ) : (
+              <p style={styles.coverLabel}>
+                THE INDEPENDENT ECONOMY
+              </p>
+            )}
+
           </div>
 
           <div style={styles.profileBody}>
 
+            {/* Profile picture */}
+
             <div style={styles.avatar}>
-              {getInitials(profile.display_name)}
+
+              {avatar ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  key={avatar.signedUrl}
+                  src={avatar.signedUrl}
+                  alt={
+                    avatar.alt_text ||
+                    `${profile.display_name}'s profile picture`
+                  }
+                  style={styles.avatarImage}
+                  onError={() =>
+                    markImageUnavailable(avatar)
+                  }
+                />
+              ) : (
+                getInitials(
+                  profile.display_name
+                )
+              )}
+
             </div>
+
+            {/* Professional details */}
 
             <div style={styles.profileTop}>
 
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                }}
+              >
 
                 <h1 style={styles.name}>
                   {profile.display_name}
@@ -232,28 +635,34 @@ export default function PublicProfilePage() {
                 <div
                   style={{
                     ...styles.availability,
-                    color:
-                      profile.availability === 'unavailable'
-                        ? '#526258'
-                        : '#15803d',
+
+                    color: unavailable
+                      ? '#526258'
+                      : '#15803d',
                   }}
                 >
+
                   <span
                     style={{
                       ...styles.statusDot,
+
                       backgroundColor:
-                        profile.availability === 'unavailable'
+                        unavailable
                           ? '#858d88'
                           : '#15803d',
                     }}
                   />
 
-                  {getAvailability(profile.availability)}
+                  {getAvailability(
+                    profile.availability
+                  )}
+
                 </div>
 
               </div>
 
               <button
+                type="button"
                 onClick={shareProfile}
                 style={styles.secondaryButton}
               >
@@ -263,19 +672,25 @@ export default function PublicProfilePage() {
             </div>
 
             {shareMessage && (
-              <p role="status" style={styles.shareMessage}>
+              <p
+                role="status"
+                style={styles.shareMessage}
+              >
                 {shareMessage}
               </p>
             )}
 
           </div>
+
         </div>
 
-        {/* About */}
+        {/* Professional biography */}
 
         <section style={styles.card}>
 
-          <h2 style={styles.sectionHeading}>About</h2>
+          <h2 style={styles.sectionHeading}>
+            About
+          </h2>
 
           <p style={styles.bio}>
             {profile.bio ||
@@ -284,7 +699,7 @@ export default function PublicProfilePage() {
 
         </section>
 
-        {/* Professional classifications */}
+        {/* Professional expertise */}
 
         <section style={styles.card}>
 
@@ -294,69 +709,77 @@ export default function PublicProfilePage() {
 
           {professions.length > 0 && (
             <>
-              <h3 style={styles.label}>Professions</h3>
+
+              <h3 style={styles.label}>
+                Professions
+              </h3>
 
               <div style={styles.categoryGrid}>
-                {professions.map((category) => (
-                  <span key={category.id} style={styles.category}>
-                    {category.name}
-                  </span>
-                ))}
+
+                {professions.map(
+                  (category) => (
+                    <span
+                      key={category.id}
+                      style={styles.category}
+                    >
+                      {category.name}
+                    </span>
+                  )
+                )}
+
               </div>
+
             </>
           )}
 
           {industries.length > 0 && (
             <>
-              <h3 style={styles.label}>Industries</h3>
+
+              <h3 style={styles.label}>
+                Industries
+              </h3>
 
               <div style={styles.categoryGrid}>
-                {industries.map((category) => (
-                  <span key={category.id} style={styles.category}>
-                    {category.name}
-                  </span>
-                ))}
+
+                {industries.map(
+                  (category) => (
+                    <span
+                      key={category.id}
+                      style={styles.category}
+                    >
+                      {category.name}
+                    </span>
+                  )
+                )}
+
               </div>
+
             </>
           )}
 
           {professions.length === 0 &&
             industries.length === 0 && (
               <p style={styles.description}>
-                No professional classifications added yet.
+                No professional classifications
+                added yet.
               </p>
             )}
 
         </section>
 
-        {/* Future portfolio module */}
+        {/* Functional public portfolio gallery */}
+
+        <PublicPortfolio
+          key={profile.identity_id}
+          handle={profile.handle}
+        />
+
+        {/* Future campaigns module */}
 
         <section style={styles.card}>
+
           <div style={styles.sectionHeader}>
-            <h2 style={styles.sectionHeading}>
-              Portfolio
-            </h2>
-            <span style={styles.moduleLabel}>
-              Coming soon
-            </span>
-          </div>
 
-          <div style={styles.placeholder}>
-            <h3 style={styles.placeholderTitle}>
-              Work speaks for itself.
-            </h3>
-
-            <p style={styles.description}>
-              Professional projects, creative work and
-              campaign evidence will be showcased here.
-            </p>
-          </div>
-        </section>
-
-        {/* Future campaign module */}
-
-        <section style={styles.card}>
-          <div style={styles.sectionHeader}>
             <h2 style={styles.sectionHeading}>
               Campaigns & collaborations
             </h2>
@@ -364,20 +787,27 @@ export default function PublicProfilePage() {
             <span style={styles.moduleLabel}>
               Coming soon
             </span>
+
           </div>
 
           <div style={styles.placeholder}>
+
             <p style={styles.description}>
-              Previous brand partnerships, commercial projects
-              and professional collaborations.
+              Previous brand partnerships,
+              commercial projects and
+              professional collaborations.
             </p>
+
           </div>
+
         </section>
 
-        {/* Future rate card module */}
+        {/* Future commercial services module */}
 
         <section style={styles.card}>
+
           <div style={styles.sectionHeader}>
+
             <h2 style={styles.sectionHeading}>
               Services & rate card
             </h2>
@@ -385,35 +815,52 @@ export default function PublicProfilePage() {
             <span style={styles.moduleLabel}>
               Coming soon
             </span>
+
           </div>
 
           <div style={styles.placeholder}>
+
             <p style={styles.description}>
-              Professional services, pricing and commercial
-              offerings will be displayed here.
+              Professional services, pricing and
+              commercial offerings will be
+              displayed here.
             </p>
+
           </div>
+
         </section>
 
-        {/* Footer */}
+        {/* Profile footer */}
 
         <footer style={styles.footer}>
-          <p style={styles.footerBrand}>RateCard.</p>
+
+          <p style={styles.footerBrand}>
+            RateCard.
+          </p>
 
           <p>
             Discover people. Build relationships.
             Create opportunities.
           </p>
 
-          <Link href="/register" style={styles.textLink}>
+          <Link
+            href="/register"
+            style={styles.textLink}
+          >
             Create your own professional identity
           </Link>
+
         </footer>
 
       </section>
+
     </main>
   );
 }
+
+// ==================================================
+// PAGE STYLES
+// ==================================================
 
 const styles = {
   container: {
@@ -422,6 +869,7 @@ const styles = {
     color: '#18241e',
     padding: '24px',
   },
+
   header: {
     maxWidth: '1100px',
     margin: '0 auto',
@@ -433,22 +881,27 @@ const styles = {
     paddingBottom: '24px',
     borderBottom: '1px solid #d3d8d0',
   },
+
   brand: {
     fontSize: '28px',
     fontWeight: 700,
     color: '#18241e',
     textDecoration: 'none',
   },
+
   navigation: {
     display: 'flex',
     alignItems: 'center',
+    flexWrap: 'wrap' as const,
     gap: '20px',
   },
+
   textLink: {
     fontSize: '14px',
     color: '#183e2e',
     textDecoration: 'underline',
   },
+
   primaryButton: {
     padding: '12px 20px',
     borderRadius: '8px',
@@ -458,6 +911,7 @@ const styles = {
     fontSize: '14px',
     fontWeight: 600,
   },
+
   secondaryButton: {
     padding: '12px 18px',
     borderRadius: '8px',
@@ -468,35 +922,55 @@ const styles = {
     fontWeight: 600,
     cursor: 'pointer',
   },
+
   content: {
     maxWidth: '900px',
     margin: '32px auto',
   },
+
   profileCard: {
     backgroundColor: '#ffffff',
     borderRadius: '18px',
     border: '1px solid #d3d8d0',
     overflow: 'hidden',
   },
+
   cover: {
+    position: 'relative' as const,
+    overflow: 'hidden' as const,
     height: '210px',
-    background: 'linear-gradient(120deg, #183e2e, #527260)',
+    background:
+      'linear-gradient(120deg, #183e2e, #527260)',
     display: 'flex',
     alignItems: 'flex-end',
     justifyContent: 'flex-end',
     padding: '24px',
   },
+
+  coverImage: {
+    position: 'absolute' as const,
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover' as const,
+    objectPosition: 'center',
+    display: 'block',
+  },
+
   coverLabel: {
     fontSize: '10px',
     letterSpacing: '3px',
     color: '#e3eae4',
   },
+
   profileBody: {
     padding: '28px',
   },
+
   avatar: {
     position: 'relative' as const,
     marginTop: '-88px',
+    overflow: 'hidden' as const,
     width: '120px',
     height: '120px',
     borderRadius: '50%',
@@ -510,6 +984,15 @@ const styles = {
     fontWeight: 600,
     marginBottom: '20px',
   },
+
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover' as const,
+    objectPosition: 'center',
+    display: 'block',
+  },
+
   profileTop: {
     display: 'flex',
     alignItems: 'flex-start',
@@ -517,27 +1000,35 @@ const styles = {
     flexWrap: 'wrap' as const,
     gap: '20px',
   },
+
   name: {
-    fontSize: '38px',
+    fontSize: 'clamp(28px, 5vw, 38px)',
     fontWeight: 600,
     lineHeight: '1.2',
     overflowWrap: 'anywhere' as const,
   },
+
   handle: {
     color: '#858d88',
     fontSize: '14px',
     marginTop: '8px',
+    overflowWrap: 'anywhere' as const,
   },
+
   headline: {
     fontSize: '20px',
     marginTop: '14px',
     lineHeight: '1.5',
+    overflowWrap: 'anywhere' as const,
   },
+
   location: {
     fontSize: '14px',
     color: '#526258',
     marginTop: '8px',
+    overflowWrap: 'anywhere' as const,
   },
+
   availability: {
     display: 'flex',
     alignItems: 'center',
@@ -546,16 +1037,20 @@ const styles = {
     fontWeight: 500,
     marginTop: '18px',
   },
+
   statusDot: {
     height: '8px',
     width: '8px',
+    flexShrink: 0,
     borderRadius: '50%',
   },
+
   shareMessage: {
     fontSize: '13px',
     color: '#526258',
     marginTop: '16px',
   },
+
   card: {
     backgroundColor: '#ffffff',
     border: '1px solid #d3d8d0',
@@ -563,10 +1058,12 @@ const styles = {
     padding: '28px',
     marginTop: '20px',
   },
+
   sectionHeading: {
     fontSize: '22px',
     fontWeight: 600,
   },
+
   sectionHeader: {
     display: 'flex',
     justifyContent: 'space-between',
@@ -574,6 +1071,7 @@ const styles = {
     flexWrap: 'wrap' as const,
     gap: '12px',
   },
+
   bio: {
     fontSize: '16px',
     color: '#526258',
@@ -582,6 +1080,7 @@ const styles = {
     whiteSpace: 'pre-wrap' as const,
     overflowWrap: 'anywhere' as const,
   },
+
   label: {
     fontSize: '13px',
     fontWeight: 600,
@@ -589,11 +1088,13 @@ const styles = {
     marginTop: '24px',
     marginBottom: '12px',
   },
+
   categoryGrid: {
     display: 'flex',
     flexWrap: 'wrap' as const,
     gap: '8px',
   },
+
   category: {
     padding: '9px 16px',
     borderRadius: '20px',
@@ -602,6 +1103,7 @@ const styles = {
     fontSize: '13px',
     border: '1px solid #dce7df',
   },
+
   moduleLabel: {
     fontSize: '11px',
     color: '#526258',
@@ -609,6 +1111,7 @@ const styles = {
     padding: '6px 10px',
     borderRadius: '20px',
   },
+
   placeholder: {
     border: '1px dashed #d3d8d0',
     backgroundColor: '#fafaf7',
@@ -617,16 +1120,13 @@ const styles = {
     marginTop: '20px',
     textAlign: 'center' as const,
   },
-  placeholderTitle: {
-    fontSize: '20px',
-    fontWeight: 600,
-    marginBottom: '12px',
-  },
+
   description: {
     color: '#526258',
     fontSize: '15px',
     lineHeight: '1.7',
   },
+
   emptyPage: {
     maxWidth: '600px',
     margin: '100px auto',
@@ -635,6 +1135,7 @@ const styles = {
     flexDirection: 'column' as const,
     gap: '24px',
   },
+
   footer: {
     textAlign: 'center' as const,
     color: '#526258',
@@ -642,6 +1143,7 @@ const styles = {
     lineHeight: '2',
     padding: '40px 0',
   },
+
   footerBrand: {
     fontSize: '22px',
     fontWeight: 700,

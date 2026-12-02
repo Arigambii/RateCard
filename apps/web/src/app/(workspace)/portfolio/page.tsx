@@ -3,7 +3,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { supabase } from '../../lib/supabase';
+import { supabase } from '../../../lib/supabase';
+import PortfolioMediaManager from '../../../components/PortfolioMediaManager';
 
 type ProjectStatus = 'draft' | 'published' | 'archived';
 
@@ -70,14 +71,15 @@ export default function PortfolioPage() {
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [refreshKey, setRefreshKey] =
-    useState(0);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [editingProject, setEditingProject] =
     useState<Project | null>(null);
 
-  const [showEditor, setShowEditor] =
-    useState(false);
+  const [mediaProject, setMediaProject] =
+    useState<Project | null>(null);
+
+  const [showEditor, setShowEditor] = useState(false);
 
   const [form, setForm] =
     useState<ProjectForm>({ ...EMPTY_FORM });
@@ -100,7 +102,9 @@ export default function PortfolioPage() {
     return String(error);
   }
 
-  // Load account, professional identity and portfolio.
+  // ==================================================
+  // LOAD ACCOUNT AND PORTFOLIO
+  // ==================================================
 
   useEffect(() => {
     let mounted = true;
@@ -136,7 +140,9 @@ export default function PortfolioPage() {
         }
 
         if (account.status !== 'active') {
-          throw new Error('Your account is not active.');
+          throw new Error(
+            'Your account is not active.'
+          );
         }
 
         const {
@@ -211,7 +217,9 @@ export default function PortfolioPage() {
 
   }, [router, refreshKey]);
 
-  // Form management.
+  // ==================================================
+  // PROJECT FORM MANAGEMENT
+  // ==================================================
 
   function updateForm<K extends keyof ProjectForm>(
     key: K,
@@ -225,6 +233,7 @@ export default function PortfolioPage() {
 
   function openNewProject() {
     setEditingProject(null);
+    setMediaProject(null);
     setForm({ ...EMPTY_FORM });
     setMessage('');
     setSuccess(false);
@@ -233,6 +242,7 @@ export default function PortfolioPage() {
 
   function openEditProject(project: Project) {
     setEditingProject(project);
+    setMediaProject(null);
 
     setForm({
       title: project.title,
@@ -251,13 +261,31 @@ export default function PortfolioPage() {
     setShowEditor(true);
   }
 
+  function openMediaManager(project: Project) {
+    setEditingProject(null);
+    setShowEditor(false);
+    setMediaProject(project);
+    setMessage('');
+    setSuccess(false);
+  }
+
+  function closeMediaManager() {
+    setMediaProject(null);
+
+    setRefreshKey(
+      (previous) => previous + 1
+    );
+  }
+
   function closeEditor() {
     setEditingProject(null);
     setForm({ ...EMPTY_FORM });
     setShowEditor(false);
   }
 
-  // Validate project information.
+  // ==================================================
+  // VALIDATION
+  // ==================================================
 
   function validateForm(): string | null {
     if (!form.title.trim()) {
@@ -278,7 +306,9 @@ export default function PortfolioPage() {
 
     if (form.projectUrl.trim()) {
       try {
-        const url = new URL(form.projectUrl.trim());
+        const url = new URL(
+          form.projectUrl.trim()
+        );
 
         if (
           url.protocol !== 'https:' &&
@@ -289,6 +319,10 @@ export default function PortfolioPage() {
 
         if (!url.hostname) {
           return 'Enter a valid project URL.';
+        }
+
+        if (form.projectUrl.trim().length > 2048) {
+          return 'Project URL exceeds 2048 characters.';
         }
 
       } catch {
@@ -315,7 +349,9 @@ export default function PortfolioPage() {
     return null;
   }
 
-  // Create or update a portfolio project.
+  // ==================================================
+  // CREATE OR UPDATE PROJECT
+  // ==================================================
 
   async function handleSave(
     event: FormEvent<HTMLFormElement>
@@ -342,10 +378,10 @@ export default function PortfolioPage() {
       let projectId = editingProject?.id;
       let version = editingProject?.version || 1;
 
-      const previousStatus =
+      let currentStatus =
         editingProject?.status || 'draft';
 
-      // Create a new project.
+      // Create new project.
 
       if (!projectId) {
         const { data, error } = await supabase.rpc(
@@ -377,10 +413,8 @@ export default function PortfolioPage() {
         changesSaved = true;
       }
 
-      // If making a published project private,
-      // change its status before updating its content.
-
-      let currentStatus = previousStatus;
+      // Make existing published content private first,
+      // if the user has requested a private status.
 
       if (
         currentStatus === 'published' &&
@@ -402,7 +436,7 @@ export default function PortfolioPage() {
         changesSaved = true;
       }
 
-      // Save project details and display settings.
+      // Update project details.
 
       const {
         data: updatedVersion,
@@ -431,18 +465,19 @@ export default function PortfolioPage() {
       version = updatedVersion;
       changesSaved = true;
 
-      // Apply the requested publication status.
+      // Apply publication status.
 
       if (form.status !== currentStatus) {
-        const { error: statusError } =
-          await supabase.rpc(
-            'set_portfolio_project_status',
-            {
-              p_project_id: projectId,
-              p_expected_version: version,
-              p_status: form.status,
-            }
-          );
+        const {
+          error: statusError,
+        } = await supabase.rpc(
+          'set_portfolio_project_status',
+          {
+            p_project_id: projectId,
+            p_expected_version: version,
+            p_status: form.status,
+          }
+        );
 
         if (statusError) throw statusError;
       }
@@ -452,12 +487,14 @@ export default function PortfolioPage() {
       setMessage(
         editingProject
           ? 'Portfolio project updated successfully.'
-          : 'Portfolio project created successfully.'
+          : 'Portfolio project created successfully. You can now add project images.'
       );
 
       closeEditor();
 
-      setRefreshKey((previous) => previous + 1);
+      setRefreshKey(
+        (previous) => previous + 1
+      );
 
     } catch (error) {
       setSuccess(false);
@@ -469,7 +506,10 @@ export default function PortfolioPage() {
         );
 
         closeEditor();
-        setRefreshKey((previous) => previous + 1);
+
+        setRefreshKey(
+          (previous) => previous + 1
+        );
 
       } else {
         setMessage(getErrorMessage(error));
@@ -480,7 +520,9 @@ export default function PortfolioPage() {
     }
   }
 
-  // Change publication status directly.
+  // ==================================================
+  // CHANGE PROJECT STATUS
+  // ==================================================
 
   async function changeProjectStatus(
     project: Project,
@@ -491,8 +533,8 @@ export default function PortfolioPage() {
     }
 
     setSaving(true);
-    setSuccess(false);
     setMessage('');
+    setSuccess(false);
 
     try {
       const { error } = await supabase.rpc(
@@ -516,7 +558,9 @@ export default function PortfolioPage() {
             : 'Project returned to private draft.'
       );
 
-      setRefreshKey((previous) => previous + 1);
+      setRefreshKey(
+        (previous) => previous + 1
+      );
 
     } catch (error) {
       setMessage(getErrorMessage(error));
@@ -525,23 +569,50 @@ export default function PortfolioPage() {
     }
   }
 
-  // Permanently delete a project.
+  // ==================================================
+  // DELETE PROJECT
+  // ==================================================
 
   async function deleteProject(project: Project) {
     if (saving) return;
 
-    const confirmed = window.confirm(
-      `Permanently delete "${project.title}"? ` +
-      'This action cannot be undone.'
-    );
-
-    if (!confirmed) return;
-
     setSaving(true);
-    setMessage('');
     setSuccess(false);
+    setMessage('');
 
     try {
+      // Check for registered project images.
+
+      const {
+        count,
+        error: mediaError,
+      } = await supabase
+        .from('portfolio_media')
+        .select('id', {
+          count: 'exact',
+          head: true,
+        })
+        .eq('project_id', project.id);
+
+      if (mediaError) throw mediaError;
+
+      if ((count || 0) > 0) {
+        setMessage(
+          'Remove all project images through Manage images before deleting this project.'
+        );
+
+        return;
+      }
+
+      const confirmed = window.confirm(
+        `Permanently delete "${project.title}"? ` +
+        'This action cannot be undone.'
+      );
+
+      if (!confirmed) return;
+
+      // Database also checks for remaining storage objects.
+
       const { error } = await supabase.rpc(
         'delete_portfolio_project',
         {
@@ -555,7 +626,9 @@ export default function PortfolioPage() {
       setSuccess(true);
       setMessage('Portfolio project deleted.');
 
-      setRefreshKey((previous) => previous + 1);
+      setRefreshKey(
+        (previous) => previous + 1
+      );
 
     } catch (error) {
       setMessage(getErrorMessage(error));
@@ -563,6 +636,10 @@ export default function PortfolioPage() {
       setSaving(false);
     }
   }
+
+  // ==================================================
+  // DISPLAY HELPERS
+  // ==================================================
 
   function formatDate(value: string | null) {
     if (!value) return '';
@@ -580,8 +657,10 @@ export default function PortfolioPage() {
     switch (status) {
       case 'published':
         return 'Published';
+
       case 'archived':
         return 'Archived';
+
       default:
         return 'Private draft';
     }
@@ -601,33 +680,22 @@ export default function PortfolioPage() {
 
   const visibleProjects = projects.filter(
     (project) =>
-      filter === 'all' || project.status === filter
+      filter === 'all' ||
+      project.status === filter
   );
 
   const isIdentityPublic =
     identity?.status === 'published' &&
     identity?.audience === 'public';
 
+  // ==================================================
+  // PAGE INTERFACE
+  // ==================================================
+
   return (
     <main style={styles.container}>
 
-      {/* Navigation */}
 
-      <header style={styles.header}>
-        <Link
-          href="/dashboard"
-          style={styles.brand}
-        >
-          RateCard.
-        </Link>
-
-        <Link
-          href="/dashboard"
-          style={styles.textLink}
-        >
-          Back to dashboard
-        </Link>
-      </header>
 
       <section style={styles.content}>
 
@@ -657,7 +725,9 @@ export default function PortfolioPage() {
 
             <button
               onClick={() =>
-                setRefreshKey((previous) => previous + 1)
+                setRefreshKey(
+                  (previous) => previous + 1
+                )
               }
               style={styles.secondaryButton}
             >
@@ -674,7 +744,7 @@ export default function PortfolioPage() {
 
             <p style={styles.description}>
               You need a professional profile before
-              you can create portfolio projects.
+              creating portfolio projects.
             </p>
 
             <Link
@@ -714,6 +784,7 @@ export default function PortfolioPage() {
                   key={item.label}
                   style={styles.statCard}
                 >
+
                   <p style={styles.statLabel}>
                     {item.label}
                   </p>
@@ -721,6 +792,7 @@ export default function PortfolioPage() {
                   <p style={styles.statValue}>
                     {item.value}
                   </p>
+
                 </div>
               ))}
 
@@ -737,7 +809,7 @@ export default function PortfolioPage() {
 
             {message && (
               <p
-                role="status"
+                role={success ? 'status' : 'alert'}
                 style={
                   success
                     ? styles.success
@@ -748,10 +820,62 @@ export default function PortfolioPage() {
               </p>
             )}
 
-            {/* Project editor */}
+            {/* Dedicated media management workspace */}
 
-            {showEditor ? (
+            {mediaProject ? (
               <section style={styles.card}>
+
+                <div style={styles.sectionHeader}>
+
+                  <div>
+
+                    <p style={styles.eyebrow}>
+                      PORTFOLIO MEDIA
+                    </p>
+
+                    <h2 style={styles.cardHeading}>
+                      {mediaProject.title}
+                    </h2>
+
+                    <p style={styles.helper}>
+                      {getStatusLabel(
+                        mediaProject.status
+                      )}
+                    </p>
+
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={closeMediaManager}
+                    style={styles.secondaryButton}
+                  >
+                    Back to projects
+                  </button>
+
+                </div>
+
+                {mediaProject.status === 'published' &&
+                  isIdentityPublic && (
+                    <p style={styles.notice}>
+                      This project is publicly visible.
+                      Newly registered images will
+                      become eligible for public access.
+                    </p>
+                  )}
+
+                <PortfolioMediaManager
+                  key={mediaProject.id}
+                  identityId={identity.id}
+                  projectId={mediaProject.id}
+                  disabled={saving}
+                />
+
+              </section>
+            ) : showEditor ? (
+              <section style={styles.card}>
+
+                {/* Project editor */}
 
                 <div style={styles.sectionHeader}>
 
@@ -843,7 +967,7 @@ export default function PortfolioPage() {
                           event.target.value
                         )
                       }
-                      placeholder="Describe the project, your responsibilities, the work delivered and the results achieved..."
+                      placeholder="Describe the project, your responsibilities and the results achieved..."
                       maxLength={10000}
                     />
 
@@ -999,6 +1123,7 @@ export default function PortfolioPage() {
                         )
                       }
                     >
+
                       <option value="draft">
                         Private draft
                       </option>
@@ -1010,6 +1135,7 @@ export default function PortfolioPage() {
                       <option value="archived">
                         Archived
                       </option>
+
                     </select>
 
                     <p style={styles.helper}>
@@ -1018,18 +1144,13 @@ export default function PortfolioPage() {
                       to public visitors.
                     </p>
 
-                    <div style={styles.mediaPlaceholder}>
-
-                      <h3 style={styles.subheading}>
-                        Project media
-                      </h3>
-
-                      <p style={styles.description}>
-                        Image uploads will be enabled
-                        in the next implementation stage.
-                      </p>
-
-                    </div>
+                    {!editingProject && (
+                      <div style={styles.notice}>
+                        Save your project first.
+                        You can then upload images using
+                        the Manage images button.
+                      </div>
+                    )}
 
                     <button
                       type="submit"
@@ -1047,6 +1168,17 @@ export default function PortfolioPage() {
                   </fieldset>
 
                 </form>
+
+                {/* Independent form outside project form */}
+
+                {editingProject && (
+                  <PortfolioMediaManager
+                    key={editingProject.id}
+                    identityId={identity.id}
+                    projectId={editingProject.id}
+                    disabled={saving}
+                  />
+                )}
 
               </section>
             ) : (
@@ -1071,7 +1203,8 @@ export default function PortfolioPage() {
                   <button
                     onClick={openNewProject}
                     disabled={
-                      saving || projects.length >= 100
+                      saving ||
+                      projects.length >= 100
                     }
                     style={styles.primaryButton}
                   >
@@ -1089,30 +1222,32 @@ export default function PortfolioPage() {
                     ['published', 'Published'],
                     ['draft', 'Drafts'],
                     ['archived', 'Archived'],
-                  ] as const).map(([value, label]) => (
-                    <button
-                      key={value}
-                      onClick={() => setFilter(value)}
-                      aria-pressed={filter === value}
-                      style={{
-                        ...styles.filterButton,
-                        backgroundColor:
-                          filter === value
-                            ? '#183e2e'
-                            : '#ffffff',
-                        color:
-                          filter === value
-                            ? '#ffffff'
-                            : '#526258',
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                  ] as const).map(
+                    ([value, label]) => (
+                      <button
+                        key={value}
+                        onClick={() => setFilter(value)}
+                        aria-pressed={filter === value}
+                        style={{
+                          ...styles.filterButton,
+                          backgroundColor:
+                            filter === value
+                              ? '#183e2e'
+                              : '#ffffff',
+                          color:
+                            filter === value
+                              ? '#ffffff'
+                              : '#526258',
+                        }}
+                      >
+                        {label}
+                      </button>
+                    )
+                  )}
 
                 </div>
 
-                {/* Empty portfolio */}
+                {/* Portfolio projects */}
 
                 {visibleProjects.length === 0 ? (
                   <div style={styles.emptyCard}>
@@ -1156,7 +1291,9 @@ export default function PortfolioPage() {
                           </span>
 
                           {project.featured && (
-                            <span style={styles.featuredBadge}>
+                            <span
+                              style={styles.featuredBadge}
+                            >
                               Featured
                             </span>
                           )}
@@ -1180,7 +1317,9 @@ export default function PortfolioPage() {
                                     : '#526258',
                               }}
                             >
-                              {getStatusLabel(project.status)}
+                              {getStatusLabel(
+                                project.status
+                              )}
                             </span>
 
                           </div>
@@ -1204,26 +1343,35 @@ export default function PortfolioPage() {
                             project.end_date) && (
                             <p style={styles.helper}>
                               {[
-                                formatDate(project.start_date),
-                                formatDate(project.end_date),
+                                formatDate(
+                                  project.start_date
+                                ),
+                                formatDate(
+                                  project.end_date
+                                ),
                               ]
                                 .filter(Boolean)
                                 .join(' — ')}
                             </p>
                           )}
 
-                          {project.project_url && (
-                            <a
-                              href={project.project_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              style={styles.textLink}
-                            >
-                              View external project
-                            </a>
-                          )}
+                          {project.project_url &&
+                            /^https?:\/\//i.test(
+                              project.project_url
+                            ) && (
+                              <a
+                                href={project.project_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={styles.textLink}
+                              >
+                                View external project
+                              </a>
+                            )}
 
                           <div style={styles.divider} />
+
+                          {/* Primary project actions */}
 
                           <div style={styles.actionRow}>
 
@@ -1236,6 +1384,22 @@ export default function PortfolioPage() {
                             >
                               Edit
                             </button>
+
+                            <button
+                              onClick={() =>
+                                openMediaManager(project)
+                              }
+                              disabled={saving}
+                              style={styles.primaryButton}
+                            >
+                              Manage images
+                            </button>
+
+                          </div>
+
+                          {/* Publication actions */}
+
+                          <div style={styles.actionRow}>
 
                             {project.status !== 'published' && (
                               <button
@@ -1317,6 +1481,10 @@ export default function PortfolioPage() {
     </main>
   );
 }
+
+// ==================================================
+// PAGE STYLES
+// ==================================================
 
 const styles = {
   container: {
@@ -1406,6 +1574,7 @@ const styles = {
     fontSize: '23px',
     fontWeight: 600,
     marginBottom: '12px',
+    overflowWrap: 'anywhere' as const,
   },
   subheading: {
     fontSize: '18px',
@@ -1472,7 +1641,7 @@ const styles = {
     color: '#ffffff',
     border: '1px solid #183e2e',
     borderRadius: '8px',
-    padding: '13px 20px',
+    padding: '12px 18px',
     fontSize: '14px',
     fontWeight: 600,
     textDecoration: 'none',
@@ -1616,13 +1785,7 @@ const styles = {
     display: 'flex',
     flexWrap: 'wrap' as const,
     gap: '8px',
-  },
-  mediaPlaceholder: {
-    marginTop: '28px',
-    padding: '24px',
-    border: '1px dashed #d3d8d0',
-    backgroundColor: '#fafaf7',
-    borderRadius: '12px',
+    marginTop: '12px',
   },
   notice: {
     backgroundColor: '#edf2ed',
