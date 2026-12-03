@@ -59,7 +59,7 @@ jobs:
       - name: Verify staging API
         run: |
           curl --fail --silent --show-error \
-            --retry 5 --retry-delay 5 \
+            --retry 12 --retry-all-errors --retry-delay 5 --max-time 15 \
             https://ratecard-api-staging.ratecard.workers.dev/api/v1/health \
             | jq -e '.status == "ok"'
 
@@ -72,7 +72,7 @@ jobs:
       - name: Verify staging website
         run: |
           curl --fail --silent --show-error \
-            --location --retry 5 --retry-delay 5 \
+            --location --retry 12 --retry-all-errors --retry-delay 5 --max-time 15 \
             https://ratecard-web-staging.ratecard.workers.dev \
             --output /dev/null
 
@@ -82,3 +82,4 @@ jobs:
           echo "- Web: https://ratecard-web-staging.ratecard.workers.dev" >> "$GITHUB_STEP_SUMMARY"
           echo "- API: https://ratecard-api-staging.ratecard.workers.dev" >> "$GITHUB_STEP_SUMMARY"
           echo "- Staging deployment successful." >> "$GITHUB_STEP_SUMMARY"
+
