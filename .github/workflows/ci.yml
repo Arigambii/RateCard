@@ -11,11 +11,6 @@ jobs:
   verify:
     runs-on: ubuntu-latest
 
-    env:
-      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_placeholder
-      NEXT_PUBLIC_API_URL: http://127.0.0.1:4000
-
     steps:
       - uses: actions/checkout@v4
 
@@ -26,8 +21,20 @@ jobs:
           node-version: '24'
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
-      - run: pnpm check
+      - name: Run application checks
+        run: pnpm check
 
-      - run: pnpm build:web
+      - name: Build web application
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: "https://ratecard-ci.invalid"
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_ci_placeholder"
+          NEXT_PUBLIC_API_URL: "http://127.0.0.1:4000"
+        run: |
+          echo "Checking build environment..."
+
+          node -e "for (const key of ['NEXT_PUBLIC_SUPABASE_URL','NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY','NEXT_PUBLIC_API_URL']) { console.log(key + ': ' + (process.env[key] ? 'SET' : 'MISSING')); if (!process.env[key]) process.exitCode = 1; }"
+
+          pnpm build:web
