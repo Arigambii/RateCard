@@ -1,0 +1,84 @@
+﻿name: Deploy RateCard Staging
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ratecard-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Configure pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run application checks
+        run: pnpm check
+
+      - name: Build staging web application
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_API_URL: ${{ secrets.STAGING_API_URL }}
+        run: |
+          test "$NEXT_PUBLIC_SUPABASE_URL" = "https://ebgfkwabomcrlsedgyyp.supabase.co"
+          test "$NEXT_PUBLIC_API_URL" = "https://ratecard-api-staging.ratecard.workers.dev"
+          test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+          pnpm --filter @platform/web exec opennextjs-cloudflare build --config=wrangler.staging.jsonc
+
+      - name: Deploy staging API
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler deploy --config wrangler.staging.jsonc
+
+      - name: Verify staging API
+        run: |
+          curl --fail --silent --show-error \
+            --retry 5 --retry-delay 5 \
+            https://ratecard-api-staging.ratecard.workers.dev/api/v1/health \
+            | jq -e '.status == "ok"'
+
+      - name: Deploy staging website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @platform/web exec opennextjs-cloudflare deploy --config=wrangler.staging.jsonc
+
+      - name: Verify staging website
+        run: |
+          curl --fail --silent --show-error \
+            --location --retry 5 --retry-delay 5 \
+            https://ratecard-web-staging.ratecard.workers.dev \
+            --output /dev/null
+
+      - name: Deployment summary
+        run: |
+          echo "## RateCard Staging Deployment" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Web: https://ratecard-web-staging.ratecard.workers.dev" >> "$GITHUB_STEP_SUMMARY"
+          echo "- API: https://ratecard-api-staging.ratecard.workers.dev" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Staging deployment successful." >> "$GITHUB_STEP_SUMMARY"
