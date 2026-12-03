@@ -1,6 +1,13 @@
-import { createServer } from 'node:http';
+﻿import { createServer } from 'node:http';
 import { healthResponse, healthPath } from '@platform/contracts';
-const allowedOrigins = new Set(['http://localhost:3000', 'http://127.0.0.1:3000']);
+const allowedOrigins = new Set([
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  ...(process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map(origin => origin.trim())
+    .filter(Boolean)
+]);
 export function createApi() {
   return createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -16,3 +23,4 @@ export function createApi() {
     res.writeHead(200); res.end(JSON.stringify(healthResponse()));
   });
 }
+
