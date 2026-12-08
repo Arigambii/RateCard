@@ -1,22 +1,25 @@
 {
-  "name": "entrepreneur-platform",
-  "version": "0.1.0",
-  "private": true,
-  "engines": {
-    "node": ">=22.18.0",
-    "pnpm": ">=10 <11"
-  },
-  "scripts": {
-    "bootstrap": "node scripts/bootstrap.mjs",
-    "dev:api": "pnpm --filter @platform/api dev",
-    "dev:web": "pnpm --filter @platform/web dev",
-    "dev:mobile": "pnpm --filter @platform/mobile start",
-    "test": "node --test tests/*.test.mjs",
-    "check": "pnpm test && pnpm --filter @platform/web lint && pnpm --filter @platform/web typecheck && pnpm --filter @platform/mobile typecheck",
-    "build:web": "pnpm --filter @platform/web build"
-  },
-  "packageManager": "pnpm@10.34.9",
-  "devDependencies": {
-    "supabase": "^3.4.0"
-  }
+    "name":  "entrepreneur-platform",
+    "version":  "0.1.0",
+    "private":  true,
+    "engines":  {
+                    "node":  "\u003e=22.18.0",
+                    "pnpm":  "\u003e=10 \u003c11"
+                },
+    "scripts":  {
+                    "bootstrap":  "node scripts/bootstrap.mjs",
+                    "dev:api":  "pnpm --filter @platform/api dev",
+                    "dev:web":  "pnpm --filter @platform/web dev",
+                    "dev:mobile":  "pnpm --filter @platform/mobile start",
+                    "test":  "node --test tests/*.test.mjs",
+                    "check":  "pnpm test \u0026\u0026 pnpm --filter @platform/web lint \u0026\u0026 pnpm --filter @platform/web typecheck \u0026\u0026 pnpm --filter @platform/mobile typecheck \u0026\u0026 pnpm --filter @platform/admin lint \u0026\u0026 pnpm --filter @platform/admin typecheck",
+                    "build:web":  "pnpm --filter @platform/web build",
+                    "dev:admin":  "pnpm --filter @platform/admin dev",
+                    "build:admin":  "pnpm --filter @platform/admin build",
+                    "check:admin":  "pnpm --filter @platform/admin lint \u0026\u0026 pnpm --filter @platform/admin typecheck"
+                },
+    "packageManager":  "pnpm@10.34.9",
+    "devDependencies":  {
+                            "supabase":  "^3.4.0"
+                        }
 }

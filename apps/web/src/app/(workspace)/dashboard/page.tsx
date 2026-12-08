@@ -516,7 +516,7 @@ export default function DashboardPage() {
 
                     {isPublic && (
                       <Link
-                        href={`/u/${identity.handle}`}
+                        href={`/u/${identity.handle}?from=dashboard`}
                         target="_blank"
                         rel="noopener noreferrer"
                         style={styles.secondaryButton}
