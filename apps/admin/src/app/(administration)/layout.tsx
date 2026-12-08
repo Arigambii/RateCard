@@ -31,6 +31,36 @@ const navigation = [
     href: '/security',
     permission: 'roles.read',
   },
+  {
+    label: 'Creators',
+    href: '/creators',
+    permission: 'profiles.read',
+  },
+  {
+    label: 'Moderation Centre',
+    href: '/moderation',
+    permission: 'moderation.read',
+  },
+  {
+    label: 'Organisations',
+    href: '/organisations',
+    permission: 'organisations.read',
+  },
+  {
+    label: 'Portfolios',
+    href: '/portfolios',
+    permission: 'portfolios.read',
+  },
+  {
+    label: 'Media Storage',
+    href: '/media',
+    permission: 'media.read',
+  },
+  {
+    label: 'System Health',
+    href: '/system-health',
+    permission: 'diagnostics.read',
+  },
 ];
 
 export default async function AdministrationLayout({

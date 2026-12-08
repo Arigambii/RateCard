@@ -1,4 +1,6 @@
 const actionLabels: Record<string, string> = {
+  'content.restrict': 'Content restricted',
+  'content.restore': 'Content restored',
   'admin.role.bootstrap': 'Administrator bootstrap',
   'admin.role.assign': 'Administrator role assigned',
   'admin.role.renew': 'Administrator expiration changed',
@@ -14,10 +16,11 @@ export default function AuditAction({
 }) {
 
   const tone =
+    action === 'content.restrict' ||
     action === 'user.suspend' ||
     action === 'admin.role.revoke'
       ? 'critical'
-      : action === 'user.reactivate'
+      : (action === 'user.reactivate' || action === 'content.restore')
         ? 'passed'
         : 'informational';
 
