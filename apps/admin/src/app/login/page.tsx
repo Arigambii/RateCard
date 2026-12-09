@@ -1,8 +1,9 @@
 import { redirect } from 'next/navigation';
-import { getAdministrator } from '@/lib/admin-auth';
+import { getAdministrativeAuthState } from '@/lib/admin-auth';
 import { signIn } from './actions';
 
 const errors: Record<string, string> = {
+  mfa_unavailable: 'MFA verification is temporarily unavailable.',
   required: 'Enter your email address and password.',
   authentication: 'Unable to sign in. Check your credentials.',
   unauthorized: 'This account does not have administrative access.',
@@ -14,10 +15,14 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  const administrator = await getAdministrator();
+  const state = await getAdministrativeAuthState();
 
-  if (administrator) {
+  if (state.status === 'authenticated') {
     redirect('/dashboard');
+  }
+
+  if (state.status === 'mfa_required') {
+    redirect('/mfa');
   }
 
   const params = await searchParams;

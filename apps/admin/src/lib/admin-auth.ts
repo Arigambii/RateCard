@@ -5,9 +5,7 @@ import type {
   AuthenticatedAdministrator,
 } from '@/types/admin';
 
-export async function getAdministrator():
-  Promise<AuthenticatedAdministrator | null> {
-
+export async function getAdministrativeAuthState() {
   const supabase = await createSupabaseServerClient();
 
   const {
@@ -16,14 +14,32 @@ export async function getAdministrator():
   } = await supabase.auth.getUser();
 
   if (authError || !user) {
-    return null;
+    return { status: 'unauthenticated' } as const;
+  }
+
+  const { data: eligible, error: eligibilityError } =
+    await supabase.rpc('admin_get_mfa_eligibility');
+
+  if (eligibilityError || eligible !== true) {
+    return { status: 'unauthorized' } as const;
+  }
+
+  const { data: assurance, error: assuranceError } =
+    await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
+  if (assuranceError || !assurance) {
+    return { status: 'unavailable' } as const;
+  }
+
+  if (assurance.currentLevel !== 'aal2') {
+    return { status: 'mfa_required' } as const;
   }
 
   const { data, error } =
     await supabase.rpc('admin_get_session');
 
   if (error || !data) {
-    return null;
+    return { status: 'unauthorized' } as const;
   }
 
   const session = data as AdminSession;
@@ -34,23 +50,42 @@ export async function getAdministrator():
     !session.roles.length ||
     !Array.isArray(session.permissions)
   ) {
-    return null;
+    return { status: 'unauthorized' } as const;
   }
 
-  return {
+  const administrator: AuthenticatedAdministrator = {
     email: user.email ?? '',
     session,
   };
+
+  return {
+    status: 'authenticated',
+    administrator,
+  } as const;
+}
+
+export async function getAdministrator():
+  Promise<AuthenticatedAdministrator | null> {
+
+  const state = await getAdministrativeAuthState();
+
+  return state.status === 'authenticated'
+    ? state.administrator
+    : null;
 }
 
 export async function requireAdministrator() {
-  const administrator = await getAdministrator();
+  const state = await getAdministrativeAuthState();
 
-  if (!administrator) {
+  if (state.status === 'mfa_required') {
+    redirect('/mfa');
+  }
+
+  if (state.status !== 'authenticated') {
     redirect('/login');
   }
 
-  return administrator;
+  return state.administrator;
 }
 
 export async function requirePermission(
