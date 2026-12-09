@@ -6,6 +6,7 @@ import Link from 'next/link';
 
 import { supabase } from '../../../lib/supabase';
 import PublicPortfolio from '../../../components/PublicPortfolio';
+import PublicProfileBackButton from '../../../components/PublicProfileBackButton';
 
 type IdentityMedia = {
   media_type: 'avatar' | 'cover';
@@ -380,6 +381,7 @@ export default function PublicProfilePage() {
       <main style={styles.container}>
 
         <header style={styles.header}>
+          <PublicProfileBackButton />
 
           <Link
             href="/"
@@ -411,6 +413,7 @@ export default function PublicProfilePage() {
       <main style={styles.container}>
 
         <header style={styles.header}>
+          <PublicProfileBackButton />
 
           <Link
             href="/"
@@ -513,6 +516,7 @@ export default function PublicProfilePage() {
       {/* Main navigation */}
 
       <header style={styles.header}>
+        <PublicProfileBackButton />
 
         <Link
           href="/"
