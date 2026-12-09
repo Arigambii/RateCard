@@ -84,7 +84,7 @@ jobs:
     name: Deploy restricted administration Worker
     needs: validate
 
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
+    if: github.ref == 'refs/heads/develop' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
 
     runs-on: ubuntu-latest
     timeout-minutes: 20
