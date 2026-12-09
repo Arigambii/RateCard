@@ -23,12 +23,31 @@ export async function signIn(formData: FormData) {
     redirect('/login?error=authentication');
   }
 
-  const { data, error: adminError } =
+  const { data: eligible, error: eligibilityError } =
+    await supabase.rpc('admin_get_mfa_eligibility');
+
+  if (eligibilityError || eligible !== true) {
+    await supabase.auth.signOut({ scope: 'local' });
+    redirect('/login?error=unauthorized');
+  }
+
+  const { data: assurance, error: assuranceError } =
+    await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
+  if (assuranceError || !assurance) {
+    await supabase.auth.signOut({ scope: 'local' });
+    redirect('/login?error=mfa_unavailable');
+  }
+
+  if (assurance.currentLevel !== 'aal2') {
+    redirect('/mfa');
+  }
+
+  const { data: session, error: adminError } =
     await supabase.rpc('admin_get_session');
 
-  if (adminError || !data) {
+  if (adminError || !session) {
     await supabase.auth.signOut({ scope: 'local' });
-
     redirect('/login?error=unauthorized');
   }
 
