@@ -1,0 +1,278 @@
+.page {
+  max-width: 720px;
+  min-height: 85vh;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+  color: #18241e;
+  background: white;
+}
+
+.header,
+.sectionHeader {
+  padding: 26px 24px;
+  border-bottom: 1px solid #e8ece8;
+}
+
+.header h1,
+.sectionHeader h1 {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 650;
+  letter-spacing: -.7px;
+}
+
+.header p,
+.sectionHeader p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #788179;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+}
+
+.back {
+  border: 0;
+  background: transparent;
+  color: #183e2e;
+  font-size: 24px;
+  cursor: pointer;
+  padding: 5px;
+}
+
+.settingsRow,
+.option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 21px 24px;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  font: inherit;
+  color: #18241e;
+  text-decoration: none;
+  background: white;
+  border: 0;
+  border-bottom: 1px solid #edf0ed;
+  cursor: pointer;
+}
+
+.settingsRow:hover,
+.option:hover {
+  background: #f7faf6;
+}
+
+.settingsRow strong,
+.option strong,
+.detail strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.settingsRow p,
+.option p,
+.detail p {
+  margin: 7px 0 0;
+  color: #68736b;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.settingsRow svg {
+  color: #68736b;
+  flex-shrink: 0;
+}
+
+.detail {
+  padding: 22px 24px;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.options {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.options legend {
+  font-size: 13px;
+  font-weight: 650;
+  padding: 20px 24px 8px;
+}
+
+.option input[type="radio"] {
+  accent-color: #183e2e;
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+
+.toggle {
+  appearance: none;
+  position: relative;
+  width: 43px;
+  height: 25px;
+  border-radius: 20px;
+  background: #dce3da;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background .15s;
+}
+
+.toggle::before {
+  position: absolute;
+  content: "";
+  top: 3px;
+  left: 3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: white;
+  transition: transform .15s;
+}
+
+.toggle:checked {
+  background: #183e2e;
+}
+
+.toggle:checked::before {
+  transform: translateX(18px);
+}
+
+.explanation {
+  padding: 14px 24px;
+  font-size: 12px;
+  color: #68736b;
+  line-height: 1.8;
+}
+
+.passwordForm {
+  padding: 24px;
+}
+
+.passwordForm h2 {
+  font-size: 19px;
+  letter-spacing: -.3px;
+  margin: 0;
+}
+
+.passwordForm > p {
+  font-size: 13px;
+  color: #68736b;
+  line-height: 1.6;
+}
+
+.passwordForm fieldset {
+  display: grid;
+  gap: 18px;
+  border: 0;
+  padding: 0;
+  margin: 20px 0 0;
+  min-width: 0;
+}
+
+.passwordForm label {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #526258;
+}
+
+.passwordForm input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #dce3da;
+  border-radius: 10px;
+  padding: 12px;
+  background: #f7f9f6;
+  color: #18241e;
+  font: inherit;
+  font-size: 14px;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  justify-self: start;
+  border: 1px solid #183e2e;
+  background: #183e2e;
+  color: white;
+  padding: 11px 18px;
+  border-radius: 24px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.secondary {
+  background: white;
+  border-color: #dce3da;
+  color: #183e2e;
+}
+
+.notice,
+.error,
+.empty {
+  padding: 12px 24px;
+  color: #526258;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  color: #183e2e;
+}
+
+.error {
+  color: #a63232;
+}
+
+.empty {
+  text-align: center;
+  padding: 40px 24px;
+}
+
+.empty a {
+  color: #183e2e;
+}
+
+.page :disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.page :focus-visible {
+  outline: 2px solid #438367;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+
+  .header,
+  .sectionHeader,
+  .settingsRow,
+  .option,
+  .detail,
+  .passwordForm {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .header h1,
+  .sectionHeader h1 {
+    font-size: 22px;
+  }
+}

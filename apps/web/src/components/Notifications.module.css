@@ -1,0 +1,270 @@
+.page {
+  max-width: 720px;
+  min-height: 85vh;
+  width: 100%;
+  margin: 0 auto;
+  background: white;
+  color: #18241e;
+  border-left: 1px solid #edf0ed;
+  border-right: 1px solid #edf0ed;
+  box-sizing: border-box;
+}
+
+.bell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: #183e2e;
+  text-decoration: none;
+}
+
+.bell:hover {
+  background: #edf3ed;
+}
+
+.unreadBadge {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 3px;
+  border: 2px solid white;
+  box-sizing: content-box;
+  border-radius: 12px;
+  background: #183e2e;
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 22px 24px 16px;
+}
+
+.heading h1 {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -.7px;
+  margin: 0;
+}
+
+.textButton {
+  background: transparent;
+  border: 0;
+  color: #183e2e;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 8px 0;
+}
+
+.tabs {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid #e8ece8;
+}
+
+.tab,
+.activeTab {
+  flex: 1 0 auto;
+  padding: 15px 12px;
+  background: white;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: #68736b;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.activeTab {
+  color: #183e2e;
+  border-bottom-color: #183e2e;
+  font-weight: 650;
+}
+
+.notification,
+.unreadNotification {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  width: 100%;
+  padding: 19px 24px;
+  box-sizing: border-box;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid #edf0ed;
+  background: white;
+  color: #18241e;
+  font: inherit;
+  cursor: pointer;
+}
+
+.unreadNotification {
+  background: #f3f7f2;
+}
+
+.notification:hover,
+.unreadNotification:hover {
+  background: #edf3ed;
+}
+
+.identity {
+  position: relative;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+}
+
+.avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #dce5db;
+  color: #183e2e;
+  font-size: 16px;
+  font-weight: 650;
+  display: grid;
+  place-items: center;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.eventIcon {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  width: 25px;
+  height: 25px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #183e2e;
+  color: white;
+  display: grid;
+  place-items: center;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.message {
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.message strong {
+  font-weight: 650;
+}
+
+.timestamp {
+  display: block;
+  font-size: 12px;
+  color: #788179;
+  margin-top: 6px;
+}
+
+.unreadDot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #438367;
+  margin-top: 9px;
+}
+
+.empty {
+  text-align: center;
+  padding: 48px 24px;
+  font-size: 14px;
+  color: #526258;
+  line-height: 1.7;
+}
+
+.empty h2 {
+  font-size: 20px;
+  color: #18241e;
+  margin: 0;
+  letter-spacing: -.3px;
+}
+
+.discoverLink {
+  color: #183e2e;
+  font-weight: 600;
+  text-decoration: none;
+  font-size: 13px;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.pagination button {
+  background: white;
+  color: #183e2e;
+  border: 1px solid #dce3da;
+  border-radius: 20px;
+  font: inherit;
+  font-size: 12px;
+  padding: 10px 18px;
+  cursor: pointer;
+}
+
+.page button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.page :focus-visible,
+.bell:focus-visible {
+  outline: 2px solid #438367;
+  outline-offset: 3px;
+}
+
+@media (max-width: 800px) {
+  .page {
+    border: 0;
+  }
+
+  .heading {
+    padding: 18px 16px;
+  }
+
+  .notification,
+  .unreadNotification {
+    padding: 17px 16px;
+    gap: 12px;
+  }
+
+  .tab,
+  .activeTab {
+    padding: 13px 10px;
+    font-size: 12px;
+  }
+}

@@ -1,3 +1,9 @@
+import HomeProfileAvatar from '../components/HomeProfileAvatar';
+import VerificationBadge from '../components/VerificationBadge';
+import {
+  normalizeVerificationTier,
+  type VerificationTier,
+} from '../lib/verification';
 import { useEffect, useState } from 'react';
 
 import {
@@ -66,6 +72,9 @@ export default function DashboardScreen({
   const [identity, setIdentity] =
     useState<Identity | null>(null);
 
+  const [verificationTier, setVerificationTier] =
+    useState<VerificationTier>("none");
+
   const [profile, setProfile] =
     useState<ProfessionalProfile | null>(null);
 
@@ -105,6 +114,7 @@ export default function DashboardScreen({
 
       setAccount(null);
       setIdentity(null);
+      setVerificationTier('none');
       setProfile(null);
       setCategoryCount(0);
 
@@ -191,6 +201,26 @@ export default function DashboardScreen({
           if (!mounted) return;
 
           setProfile(profileData);
+          const {
+            data: verificationData,
+            error: verificationError,
+          } = await supabase.rpc(
+            'get_my_identity_verification',
+            {
+              p_identity_id: identityData.id,
+            }
+          );
+
+          if (!mounted) return;
+
+          setVerificationTier(
+            verificationError
+              ? 'none'
+              : normalizeVerificationTier(
+                  verificationData
+                )
+          );
+
           setIdentity(identityData);
           setCategoryCount(count || 0);
         }
@@ -501,19 +531,31 @@ export default function DashboardScreen({
 
                   <View style={styles.profileSummary}>
 
-                    <View style={styles.avatar}>
-                      <Text style={styles.avatarText}>
-                        {getInitials(
-                          identity.display_name
-                        )}
-                      </Text>
-                    </View>
+                    <HomeProfileAvatar
+  key={identity.id}
+  identityId={identity.id}
+  displayName={identity.display_name}
+  initials={getInitials(identity.display_name)}
+  size={70}
+/>
 
                     <View style={styles.profileDetails}>
 
-                      <Text style={styles.profileName}>
-                        {identity.display_name}
-                      </Text>
+                      <View
+  style={{
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  }}
+>
+  <Text style={styles.profileName}>
+    {identity.display_name}
+  </Text>
+  <VerificationBadge
+    tier={verificationTier}
+    size={22}
+  />
+</View>
 
                       <Text style={styles.handle}>
                         @{identity.handle}

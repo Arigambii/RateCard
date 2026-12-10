@@ -199,6 +199,12 @@ export default async function ModerationCentrePage({
         <div>
 
           <h1>Moderation Centre</h1>
+        <p>
+          <Link href="/reports" className="secondary-button">
+            Content reports
+          </Link>
+        </p>
+
 
           <p className="description">
             Review platform content restrictions,

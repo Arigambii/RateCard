@@ -1,0 +1,177 @@
+.page {
+  width: 100%;
+  max-width: 650px;
+  min-height: 85vh;
+  margin: 0 auto;
+  color: #18241e;
+  background: white;
+  box-sizing: border-box;
+}
+
+.header {
+  padding: 26px 24px;
+  border-bottom: 1px solid #e8ece8;
+}
+
+.header > a {
+  font-size: 12px;
+  color: #183e2e;
+  text-decoration: none;
+}
+
+.header h1 {
+  font-size: 25px;
+  letter-spacing: -.7px;
+  font-weight: 650;
+  margin: 16px 0 8px;
+}
+
+.header p {
+  color: #68736b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.form {
+  padding: 24px;
+}
+
+.form fieldset {
+  display: grid;
+  gap: 20px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.form label {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #526258;
+}
+
+.form input:not([type="radio"]),
+.form select,
+.form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #dce3da;
+  border-radius: 10px;
+  background: #f7f9f6;
+  color: #18241e;
+  font: inherit;
+  font-size: 14px;
+}
+
+.form textarea {
+  resize: vertical;
+}
+
+.reasons h2 {
+  font-size: 14px;
+  margin: 0 0 10px;
+}
+
+.form .reason {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0;
+  border-bottom: 1px solid #edf0ed;
+  cursor: pointer;
+  font-weight: 450;
+}
+
+.reason input {
+  accent-color: #183e2e;
+  width: 18px;
+  height: 18px;
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 22px;
+  border-radius: 28px;
+  border: 0;
+  background: #183e2e;
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.primary:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.explanation,
+.error {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #68736b;
+}
+
+.error {
+  color: #a63232;
+  overflow-wrap: anywhere;
+}
+
+.confirmation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  padding: 70px 24px;
+}
+
+.confirmation h1 {
+  font-size: 25px;
+  margin: 5px 0;
+}
+
+.confirmation p {
+  font-size: 14px;
+  color: #526258;
+  line-height: 1.65;
+  max-width: 420px;
+}
+
+.confirmation small {
+  font-size: 11px;
+  color: #788179;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.checkmark {
+  display: grid;
+  place-items: center;
+  width: 65px;
+  height: 65px;
+  background: #edf3ed;
+  color: #183e2e;
+  border-radius: 50%;
+  font-size: 30px;
+}
+
+.page :focus-visible {
+  outline: 2px solid #438367;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .header,
+  .form {
+    padding: 20px 16px;
+  }
+}

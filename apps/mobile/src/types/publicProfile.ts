@@ -1,3 +1,4 @@
+import type { VerificationTier } from "../lib/verification";
 export type PublicCategory = {
   id: string;
   name: string;
@@ -8,6 +9,7 @@ export type PublicProfile = {
   identity_id: string;
   handle: string;
   display_name: string;
+  verification_tier?: VerificationTier;
   headline: string | null;
   bio: string | null;
   city: string | null;

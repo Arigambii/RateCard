@@ -1,3 +1,5 @@
+import PublicExternalPlatforms from '../components/PublicExternalPlatforms';
+import VerificationBadge from "../components/VerificationBadge";
 import {
   useCallback,
   useState,
@@ -348,9 +350,19 @@ export default function PublicProfileScreen({
                 )}
               </View>
 
-              <Text style={styles.name}>
-                {profile.display_name}
-              </Text>
+              <View
+  style={{
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    flexWrap: "wrap",
+  }}
+>
+  <Text style={styles.name}>
+    {profile.display_name}
+  </Text>
+  <VerificationBadge tier={profile.verification_tier} />
+</View>
 
               <Text style={styles.handle}>
                 @{profile.handle}
@@ -501,7 +513,11 @@ export default function PublicProfileScreen({
               Create opportunities.
             </Text>
           </View>
-        </ScrollView>
+
+      <PublicExternalPlatforms
+        handle={handle}
+      />
+</ScrollView>
       )}
     </SafeAreaView>
   );

@@ -1,0 +1,553 @@
+.shell {
+  min-height: 100dvh;
+  background: white;
+  color: #18241e;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  max-width: 1400px;
+  min-height: 100dvh;
+  margin: 0 auto;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100dvh;
+  padding: 24px 18px;
+  border-right: 1px solid #e8ece8;
+}
+
+.brand {
+  display: inline-block;
+  color: #183e2e;
+  font-weight: 750;
+  font-size: 30px;
+  letter-spacing: -1.5px;
+  text-decoration: none;
+}
+
+.sidebar > .brand {
+  margin: 3px 12px 28px;
+}
+
+.navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 14px;
+  color: #18241e;
+  border-radius: 30px;
+  font-size: 16px;
+  font-weight: 450;
+  text-decoration: none;
+  position: relative;
+}
+
+.navItem:hover {
+  background: #f1f5f0;
+}
+
+.active {
+  font-weight: 700;
+  color: #183e2e;
+}
+
+.navItem.active {
+  background: #edf3ed;
+}
+
+.navIcon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 3px;
+  border-radius: 20px;
+  background: #183e2e;
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.createButton {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border-radius: 30px;
+  padding: 14px 20px;
+  margin: 18px 4px;
+  background: #183e2e;
+  color: white;
+  font-size: 16px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.createButton:hover {
+  background: #28543e;
+}
+
+.sidebarBottom {
+  margin-top: auto;
+}
+
+.tagline {
+  padding: 10px 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #788179;
+}
+
+.account,
+.mobileAccount {
+  position: relative;
+}
+
+.account summary,
+.mobileAccount summary {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  cursor: pointer;
+  color: #183e2e;
+}
+
+.account summary::-webkit-details-marker,
+.mobileAccount summary::-webkit-details-marker {
+  display: none;
+}
+
+.account summary {
+  gap: 10px;
+  padding: 13px 12px;
+  border-radius: 30px;
+  font-size: 13px;
+}
+
+.account summary:hover {
+  background: #edf3ed;
+}
+
+.account summary > span {
+  flex: 1;
+}
+
+.accountMenu {
+  position: absolute;
+  z-index: 100;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: 210px;
+  padding: 7px;
+  border: 1px solid #dce3da;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 6px 25px rgba(24, 36, 30, .12);
+}
+
+.accountMenu a,
+.accountMenu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  padding: 12px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: #18241e;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.accountMenu a:hover,
+.accountMenu button:hover {
+  background: #edf3ed;
+}
+
+.accountMenu button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.content {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.error {
+  padding: 12px 20px;
+  color: #a63232;
+  font-size: 13px;
+}
+
+.mobileHeader,
+.mobileNavigation {
+  display: none;
+}
+
+.shell :focus-visible {
+  outline: 2px solid #438367;
+  outline-offset: 3px;
+}
+
+@media (min-width: 801px) and (max-width: 1100px) {
+
+  .body {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    padding: 22px 12px;
+    align-items: center;
+  }
+
+  .sidebar > .brand {
+    font-size: 13px;
+    letter-spacing: -.5px;
+    margin: 5px 0 25px;
+  }
+
+  .navItem {
+    padding: 14px;
+  }
+
+  .navItem .navLabel {
+    display: none;
+  }
+
+  .navItem .badge {
+    position: absolute;
+    right: 1px;
+    top: 1px;
+  }
+
+  .createButton {
+    padding: 14px;
+  }
+
+  .createButton span,
+  .tagline,
+  .account summary span,
+  .account summary svg:last-child {
+    display: none;
+  }
+}
+
+@media (max-width: 800px) {
+
+  .shell {
+    padding-top: 60px;
+    padding-bottom: 64px;
+    box-sizing: border-box;
+  }
+
+  .body {
+    display: block;
+    min-height: calc(100dvh - 124px);
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .mobileHeader {
+    display: flex;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    box-sizing: border-box;
+    z-index: 90;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 15px;
+    background: white;
+    border-bottom: 1px solid #e8ece8;
+  }
+
+  .mobileHeader .brand {
+    font-size: 25px;
+  }
+
+  .headerActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mobileNavigation {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 90;
+    height: 64px;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    background: white;
+    border-top: 1px solid #e8ece8;
+    box-sizing: border-box;
+  }
+
+  .mobileItem {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    position: relative;
+    min-width: 40px;
+    padding: 5px;
+    color: #68736b;
+    text-decoration: none;
+    font-size: 10px;
+  }
+
+  .mobileItem.active {
+    color: #183e2e;
+    font-weight: 700;
+  }
+
+  .mobileCreate .navIcon {
+    background: #183e2e;
+    color: white;
+    width: 32px;
+    height: 32px;
+    border-radius: 11px;
+  }
+
+  .headerActions .navLabel {
+    display: none;
+  }
+
+  .headerActions .mobileItem {
+    color: #183e2e;
+  }
+
+  .mobileItem .badge {
+    position: absolute;
+    right: 0;
+    top: 0;
+    border: 2px solid white;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 2px;
+  }
+
+  .mobileAccount summary {
+    padding: 7px 2px;
+  }
+
+  .mobileAccount .accountMenu {
+    top: calc(100% + 10px);
+    bottom: auto;
+    left: auto;
+    right: 0;
+  }
+
+  .content {
+    min-height: calc(100dvh - 124px);
+  }
+}
+
+
+/* RATECARD_NAVIGATION_REFINEMENT */
+
+@media (min-width: 801px) {
+
+  .sidebar {
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
+    padding-top: 20px;
+    padding-bottom: 12px;
+  }
+
+  .sidebar > .brand {
+    flex-shrink: 0;
+    margin-bottom: 18px;
+  }
+
+  .navigation {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    gap: 2px;
+  }
+
+  .navItem {
+    padding-top: 9px;
+    padding-bottom: 9px;
+    min-height: 42px;
+    box-sizing: border-box;
+  }
+
+  .createButton {
+    flex-shrink: 0;
+    margin-top: 12px;
+    margin-bottom: 12px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .sidebarBottom {
+    flex-shrink: 0;
+    margin-top: auto;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .utilityNavigation {
+    border-top: 1px solid #e8ece8;
+    padding-top: 6px;
+    margin-top: 4px;
+  }
+
+  .account summary {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .accountMenu {
+    max-height: 55dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .accountChevron {
+    transition: transform .15s ease;
+  }
+
+  .account[open] .accountChevron {
+    transform: rotate(180deg);
+  }
+
+}
+
+@media (min-width: 801px) and (max-width: 1100px) {
+
+  .navigation {
+    width: 100%;
+  }
+
+  .navItem {
+    justify-content: center;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .utilityNavigation .navItem {
+    justify-content: center;
+  }
+
+  .account summary {
+    justify-content: center;
+  }
+
+}
+
+@media (min-width: 801px) and (max-height: 750px) {
+
+  .sidebar {
+    padding-top: 14px;
+    padding-bottom: 10px;
+  }
+
+  .sidebar > .brand {
+    margin-bottom: 12px;
+  }
+
+  .navigation {
+    gap: 0;
+  }
+
+  .navItem {
+    padding-top: 7px;
+    padding-bottom: 7px;
+    min-height: 38px;
+  }
+
+  .createButton {
+    margin-top: 8px;
+    margin-bottom: 8px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+}
+
+@media (max-width: 800px) {
+
+  .headerActions {
+    gap: 3px;
+  }
+
+  .headerActions .mobileItem {
+    min-width: 34px;
+    padding: 4px;
+  }
+
+  .headerActions .mobileItem.active {
+    background: #edf3ed;
+    border-radius: 10px;
+  }
+
+  .mobileAccount .accountMenu {
+    max-height: 70dvh;
+    overflow-y: auto;
+  }
+
+}
+
+@media (max-width: 360px) {
+
+  .mobileHeader {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .mobileHeader .brand {
+    font-size: 21px;
+  }
+
+  .headerActions {
+    gap: 1px;
+  }
+
+  .headerActions .mobileItem {
+    min-width: 30px;
+    padding: 3px;
+  }
+
+}
