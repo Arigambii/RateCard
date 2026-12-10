@@ -1,4 +1,4 @@
-﻿name: Foundation checks
+name: Foundation checks
 
 on:
   push:
@@ -38,3 +38,10 @@ jobs:
           node -e "for (const key of ['NEXT_PUBLIC_SUPABASE_URL','NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY','NEXT_PUBLIC_API_URL']) { console.log(key + ': ' + (process.env[key] ? 'SET' : 'MISSING')); if (!process.env[key]) process.exitCode = 1; }"
 
           pnpm build:web
+
+      - name: Build administration application
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: "https://ratecard-ci.invalid"
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_ci_placeholder"
+          RATECARD_MONITORING_ENVIRONMENT: "local"
+        run: pnpm build:admin

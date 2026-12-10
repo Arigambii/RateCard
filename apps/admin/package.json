@@ -1,0 +1,33 @@
+{
+    "name":  "@platform/admin",
+    "version":  "0.1.0",
+    "private":  true,
+    "scripts":  {
+                    "dev":  "next dev --hostname 127.0.0.1 --port 3001",
+                    "build":  "next build",
+                    "start":  "next start --hostname 127.0.0.1 --port 3001",
+                    "lint":  "eslint .",
+                    "typecheck":  "tsc --noEmit",
+                    "build:worker:staging":  "opennextjs-cloudflare build --config=wrangler.staging.jsonc",
+                    "preview:worker:staging":  "opennextjs-cloudflare preview --config=wrangler.staging.jsonc",
+                    "build:worker:production":  "opennextjs-cloudflare build --config=wrangler.production.jsonc"
+                },
+    "dependencies":  {
+                         "@opennextjs/cloudflare":  "1.20.19",
+                         "@supabase/ssr":  "^0.12.7",
+                         "@supabase/supabase-js":  "^2.120.0",
+                         "jose":  "6.3.1",
+                         "next":  "16.4.6",
+                         "react":  "19.3.0",
+                         "react-dom":  "19.3.0"
+                     },
+    "devDependencies":  {
+                            "@types/node":  "^20",
+                            "@types/react":  "^19",
+                            "@types/react-dom":  "^19",
+                            "eslint":  "^9",
+                            "eslint-config-next":  "16.4.6",
+                            "typescript":  "^5",
+                            "wrangler":  "4.170.0"
+                        }
+}

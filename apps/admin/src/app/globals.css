@@ -1,0 +1,1835 @@
+:root {
+  --background: #f6f5ef;
+  --surface: #ffffff;
+  --foreground: #18241e;
+  --primary: #183e2e;
+  --primary-hover: #28543f;
+  --muted: #657268;
+  --border: #d3d8d0;
+  --danger: #a63232;
+  --success: #28754a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.foundation-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.foundation-card {
+  width: 100%;
+  max-width: 480px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 40px;
+}
+
+.brand {
+  color: var(--primary);
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -1.8px;
+  margin: 0 0 8px;
+}
+
+.eyebrow {
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.foundation-card h1 {
+  font-size: 24px;
+  margin-top: 32px;
+}
+
+.description {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.status {
+  margin-top: 24px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  color: var(--success);
+  font-size: 13px;
+}
+
+.footer {
+  margin-top: 28px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.login-form label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.login-form input {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 10px;
+  color: var(--foreground);
+  background: var(--surface);
+}
+
+.login-form input:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.primary-button {
+  background: var(--primary);
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  padding: 14px;
+  font-weight: 600;
+}
+
+.primary-button:hover {
+  background: var(--primary-hover);
+}
+
+.error-message {
+  padding: 12px;
+  border: 1px solid #e1b5b5;
+  border-radius: 8px;
+  background: #fff5f5;
+  color: var(--danger);
+  font-size: 13px;
+  margin-top: 20px;
+}
+
+.admin-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.admin-sidebar {
+  width: 250px;
+  flex-shrink: 0;
+  background: var(--primary);
+  color: #ffffff;
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.sidebar-brand {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -1.5px;
+  margin: 0;
+}
+
+.sidebar-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-size: 10px;
+  color: #b7cbbf;
+}
+
+.admin-navigation {
+  margin-top: 35px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-navigation a {
+  padding: 13px;
+  background: rgba(255,255,255,0.12);
+  border-radius: 7px;
+  font-size: 14px;
+}
+
+.admin-navigation a:hover {
+  background: rgba(255,255,255,0.2);
+}
+
+.sidebar-account {
+  margin-top: auto;
+  padding-top: 24px;
+  border-top: 1px solid rgba(255,255,255,0.15);
+  overflow-wrap: anywhere;
+}
+
+.sidebar-account p {
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+.sidebar-account span {
+  color: #b7cbbf;
+  font-size: 12px;
+}
+
+.signout-button {
+  width: 100%;
+  border: 1px solid rgba(255,255,255,0.3);
+  background: transparent;
+  color: white;
+  border-radius: 7px;
+  padding: 10px;
+  margin-top: 20px;
+}
+
+.admin-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 20px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+}
+
+.environment-label {
+  background: #e8ede5;
+  color: var(--primary);
+  border-radius: 6px;
+  padding: 7px 12px;
+  font-size: 11px;
+}
+
+.admin-content {
+  padding: 32px;
+  max-width: 1600px;
+}
+
+.admin-content h1 {
+  font-size: 30px;
+  margin: 0;
+  letter-spacing: -0.8px;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 28px 0;
+}
+
+.metric-card,
+.admin-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.metric-card p {
+  margin-top: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.metric-card strong {
+  color: var(--primary);
+  font-size: 28px;
+}
+
+.metric-card .success-text {
+  color: var(--success);
+  font-size: 22px;
+}
+
+.admin-panel {
+  margin-bottom: 20px;
+}
+
+.admin-panel h2 {
+  margin-top: 0;
+  font-size: 17px;
+}
+
+.role-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.role-row span {
+  color: var(--muted);
+}
+
+.permission-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.permission-label {
+  background: #eef1ea;
+  color: var(--primary);
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-family: monospace;
+  font-size: 12px;
+}
+
+@media (max-width: 850px) {
+  .admin-sidebar {
+    width: 190px;
+  }
+
+  .admin-content {
+    padding: 20px;
+  }
+
+  .metric-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-header {
+    flex-wrap: wrap;
+  }
+}
+
+
+/* RATECARD ADMIN OBSERVABILITY */
+
+.page-heading,
+.panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.panel-heading h2 {
+  margin-bottom: 0;
+}
+
+.secondary-button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--primary);
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.secondary-button:hover {
+  background: #eef1ea;
+}
+
+.secondary-button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.snapshot-time {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.metric-description {
+  display: block;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.tone-success,
+.metric-card .tone-success {
+  color: var(--success);
+}
+
+.tone-danger,
+.metric-card .tone-danger {
+  color: var(--danger);
+}
+
+.tone-warning,
+.metric-card .tone-warning {
+  color: #94651c;
+}
+
+.metric-grid-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  font-size: 13px;
+  border-bottom: 1px solid #edf0eb;
+}
+
+.stat-row > span:first-child {
+  color: var(--muted);
+}
+
+.stat-row strong {
+  text-align: right;
+}
+
+.status-label {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.status-passed {
+  background: #e8f2e9;
+  color: #28754a;
+}
+
+.status-critical {
+  background: #fce7e7;
+  color: #a63232;
+}
+
+.status-warning {
+  background: #fff1d9;
+  color: #94651c;
+}
+
+.status-informational {
+  background: #edf0f2;
+  color: #52616b;
+}
+
+.text-link {
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.registration-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 180px;
+  padding-top: 16px;
+  margin: 16px 0 8px;
+  border-bottom: 1px solid var(--border);
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0,
+    transparent 43px,
+    #eef0eb 44px,
+    #eef0eb 45px
+  );
+}
+
+.chart-column {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.chart-bar {
+  width: 100%;
+  background: var(--primary);
+  border-radius: 4px 4px 0 0;
+  transition: opacity 150ms;
+}
+
+.chart-column:hover .chart-bar {
+  background: #648b73;
+}
+
+.chart-total {
+  font-size: 32px;
+  color: var(--primary);
+}
+
+.chart-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.chart-data {
+  margin-top: 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.chart-data summary {
+  cursor: pointer;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 16px;
+  font-size: 13px;
+}
+
+.data-table th,
+.data-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0;
+}
+
+.filter-link {
+  display: inline-block;
+  border: 1px solid var(--border);
+  padding: 8px 13px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.filter-link.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: white;
+}
+
+.diagnostic-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: 22px 0;
+  border-top: 1px solid #edf0eb;
+}
+
+.diagnostic-detail {
+  min-width: 0;
+  flex: 1;
+}
+
+.diagnostic-detail h3 {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+
+.diagnostic-detail p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 0 0 10px;
+}
+
+.diagnostic-detail code {
+  font-size: 11px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.diagnostic-result {
+  min-width: 130px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.diagnostic-count {
+  font-size: 24px;
+  color: var(--foreground);
+}
+
+.diagnostic-severity {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.empty-state {
+  padding: 32px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+@media (max-width: 1100px) {
+  .metric-grid-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 850px) {
+  .panel-grid,
+  .metric-grid-four {
+    grid-template-columns: 1fr;
+  }
+
+  .page-heading,
+  .panel-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .diagnostic-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .diagnostic-result {
+    align-items: flex-start;
+  }
+}
+
+/* RATECARD ADMIN USER MANAGEMENT */
+
+.directory-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.directory-filters input,
+.directory-filters select,
+.account-action-form textarea {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  color: var(--foreground);
+  background: var(--surface);
+}
+
+.directory-filters input {
+  flex: 1;
+  min-width: 240px;
+}
+
+.directory-summary {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 20px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.user-table {
+  min-width: 800px;
+}
+
+.user-table th {
+  font-size: 12px;
+  color: var(--muted);
+  background: #eef1ea;
+}
+
+.user-table td {
+  vertical-align: middle;
+}
+
+.table-secondary {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+.account-status {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.account-active {
+  color: #28754a;
+  background: #e8f2e9;
+}
+
+.account-suspended {
+  color: #a63232;
+  background: #fce7e7;
+}
+
+.account-deactivated {
+  color: #52616b;
+  background: #edf0f2;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20px;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pagination-actions,
+.action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.account-heading {
+  margin-top: 20px;
+  margin-bottom: 24px;
+}
+
+.account-heading h1 {
+  overflow-wrap: anywhere;
+}
+
+.account-detail-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 0;
+  border-bottom: 1px solid #edf0eb;
+  font-size: 13px;
+}
+
+.account-detail-row > span {
+  color: var(--muted);
+  flex-shrink: 0;
+  max-width: 45%;
+}
+
+.account-detail-row > strong {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.assignment-record {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.danger-button {
+  border: none;
+  border-radius: 8px;
+  background: #a63232;
+  color: #ffffff;
+  padding: 12px 18px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.danger-button:hover {
+  background: #892828;
+}
+
+.danger-button:disabled,
+.primary-button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.account-action-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fafbf8;
+  margin-top: 16px;
+}
+
+.account-action-form h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.account-action-form p {
+  margin: 0;
+}
+
+.account-action-form > label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.account-action-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.confirmation-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.success-message {
+  background: #e8f2e9;
+  border: 1px solid #bad3c0;
+  color: #28754a;
+  padding: 14px;
+  border-radius: 8px;
+  margin: 16px 0;
+  font-size: 13px;
+}
+
+.audit-event {
+  border-top: 1px solid var(--border);
+  margin-top: 20px;
+  padding-top: 18px;
+  font-size: 13px;
+}
+
+.audit-values {
+  margin-top: 14px;
+}
+
+.audit-values summary {
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.audit-values pre {
+  background: #f6f5ef;
+  padding: 14px;
+  border-radius: 8px;
+  overflow-x: auto;
+  font-size: 12px;
+}
+
+/* RATECARD GLOBAL AUDIT */
+
+.audit-filter-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.audit-filter-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.audit-search-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audit-filter-form input,
+.audit-filter-form select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.audit-filter-form input:focus,
+.audit-filter-form select:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.audit-filter-form .description {
+  margin: 0;
+  font-size: 12px;
+}
+
+.audit-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.audit-table {
+  min-width: 850px;
+}
+
+.audit-table th {
+  background: #eef1ea;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.audit-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.audit-reason-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 280px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+.audit-json {
+  background: #f6f5ef;
+  border: 1px solid #e5e8df;
+  padding: 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+  color: var(--foreground);
+}
+
+.audit-change-table {
+  table-layout: fixed;
+  min-width: 500px;
+}
+
+.audit-change-table th:first-child {
+  width: 25%;
+}
+
+.audit-change-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.audit-change-table .audit-json {
+  margin: 0;
+  padding: 10px;
+}
+
+.audit-resource-link {
+  padding-top: 18px;
+}
+
+@media (max-width: 1200px) {
+
+  .audit-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+}
+
+@media (max-width: 850px) {
+
+  .audit-filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+}
+
+/* RATECARD ADMIN SECURITY */
+
+.security-assignment {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin: 18px 0;
+}
+
+.security-assignment .panel-heading {
+  align-items: flex-start;
+}
+
+.security-assignment .panel-heading p {
+  margin: 5px 0 10px;
+}
+
+.security-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.role-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  background: #fafbf8;
+  border-radius: 10px;
+}
+
+.role-form h3 {
+  font-size: 16px;
+  margin: 0;
+}
+
+.role-form > label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.role-form select,
+.role-form textarea,
+.role-form input[type="datetime-local"] {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.role-form textarea {
+  resize: vertical;
+}
+
+.role-form .confirmation-checkbox {
+  flex-direction: row;
+  align-items: center;
+}
+
+.role-permission-preview {
+  background: #eef1ea;
+  padding: 16px;
+  border-radius: 8px;
+}
+
+.role-permission-preview > strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.role-permission-preview .permission-label {
+  background: white;
+}
+
+.system-role {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  margin: 12px 0;
+}
+
+.system-role summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.system-role summary::-webkit-details-marker {
+  display: none;
+}
+
+.system-role summary::before {
+  content: '+';
+  color: var(--primary);
+  font-size: 18px;
+}
+
+.system-role[open] summary::before {
+  content: '-';
+}
+
+.system-role summary > div {
+  flex: 1;
+}
+
+.role-permission-track {
+  height: 7px;
+  background: #e5e9e1;
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 16px 0;
+}
+
+.role-permission-track > div {
+  background: var(--primary);
+  height: 100%;
+  border-radius: 6px;
+}
+
+.role-permission-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 12px 0;
+  border-top: 1px solid #edf0eb;
+  font-size: 12px;
+}
+
+.role-permission-row code {
+  color: var(--primary);
+  overflow-wrap: anywhere;
+}
+
+.role-permission-row span {
+  color: var(--muted);
+  text-align: right;
+}
+
+@media (max-width: 850px) {
+
+  .role-permission-row {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .role-permission-row span {
+    text-align: left;
+  }
+}
+
+/* RATECARD ADMIN CREATORS */
+
+.creator-table {
+  min-width: 850px;
+}
+
+.creator-table th,
+.creator-project-table th {
+  background: #eef1ea;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.creator-table td,
+.creator-project-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.creator-table td:first-child {
+  min-width: 180px;
+}
+
+.creator-headline {
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.creator-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.creator-section-label {
+  font-size: 13px;
+  margin-top: 24px;
+}
+
+.creator-biography {
+  padding: 16px;
+  background: #f6f5ef;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.creator-category-group {
+  margin-top: 20px;
+}
+
+.creator-category-group h3 {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.creator-project-table {
+  min-width: 700px;
+}
+
+.creator-media-record {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+  margin: 18px 0;
+}
+
+.creator-capitalize {
+  text-transform: capitalize;
+}
+
+/* RATECARD ADMIN MODERATION */
+
+.moderation-resource-id {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.moderation-form {
+  margin-top: 20px;
+}
+
+.moderation-history-record {
+  border: 1px solid var(--border);
+  padding: 18px;
+  border-radius: 10px;
+  margin: 18px 0;
+}
+
+.moderation-history-block {
+  padding: 16px;
+  margin: 12px 0;
+  border-radius: 8px;
+  background: #f6f5ef;
+}
+
+.moderation-history-block h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+
+.moderation-history-block p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.moderation-history-block .description {
+  margin-bottom: 0;
+  font-size: 11px;
+}
+
+.moderation-resource-list {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.moderation-resource-list h3 {
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+
+.moderation-resource-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #edf0eb;
+}
+
+.moderation-resource-row > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* RATECARD ADMIN MODERATION CENTRE */
+
+.centre-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(190px, 1fr)
+  );
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.centre-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.centre-stat-card > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.centre-stat-card > strong {
+  font-size: 30px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.centre-stat-neutral {
+  color: var(--primary);
+}
+
+.centre-stat-danger {
+  color: var(--danger);
+}
+
+.centre-stat-success {
+  color: var(--success);
+}
+
+.moderation-centre-table {
+  min-width: 1050px;
+}
+
+.moderation-centre-table th {
+  color: var(--muted);
+  background: #eef1ea;
+  font-size: 12px;
+}
+
+.moderation-centre-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.moderation-centre-table td:first-child {
+  min-width: 180px;
+}
+
+.centre-identifier {
+  font-family: monospace;
+  font-size: 10px;
+}
+
+.centre-reason-preview {
+  max-width: 250px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.moderation-centre-back {
+  margin: 12px 0 18px;
+}
+
+/* RATECARD ADMIN ORGANISATIONS */
+
+.organisation-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(175px, 1fr)
+  );
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.organisation-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+}
+
+.organisation-metric > span {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.organisation-metric > strong {
+  font-size: 28px;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.organisation-metric > .organisation-metric-warning {
+  color: var(--danger);
+}
+
+.organisation-table {
+  min-width: 950px;
+}
+
+.organisation-member-table {
+  min-width: 850px;
+}
+
+.organisation-table th,
+.organisation-member-table th {
+  background: #eef1ea;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.organisation-table td,
+.organisation-member-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.organisation-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.organisation-detail-value {
+  overflow-wrap: anywhere;
+}
+
+.organisation-description {
+  padding: 16px;
+  margin-bottom: 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f6f5ef;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+.organisation-capitalize {
+  text-transform: capitalize;
+}
+
+.organisation-category-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(160px, 1fr)
+  );
+  gap: 12px;
+}
+
+.organisation-category {
+  background: #f6f5ef;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+}
+
+.organisation-media-record {
+  padding: 18px;
+  margin-top: 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+/* RATECARD ADMIN PORTFOLIOS */
+
+.portfolio-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(175px, 1fr)
+  );
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.portfolio-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+}
+
+.portfolio-metric > span {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.portfolio-metric > strong {
+  font-size: 28px;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.portfolio-metric > .portfolio-metric-warning {
+  color: var(--danger);
+}
+
+.portfolio-admin-table {
+  min-width: 1100px;
+}
+
+.portfolio-admin-table th {
+  background: #eef1ea;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.portfolio-admin-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.portfolio-admin-table td:first-child {
+  min-width: 180px;
+}
+
+.portfolio-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.portfolio-detail-value {
+  overflow-wrap: anywhere;
+}
+
+.portfolio-description {
+  padding: 16px;
+  background: #f6f5ef;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+.portfolio-visibility-condition {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.portfolio-media-record {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+  margin: 18px 0;
+}
+
+/* RATECARD ADMIN MEDIA STORAGE */
+
+.storage-total-size {
+  font-size: 38px;
+  font-weight: 700;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+
+.storage-bucket-size {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--primary);
+  margin: 16px 0 6px;
+}
+
+.storage-bucket-card {
+  min-width: 0;
+}
+
+.storage-bucket-card .action-buttons {
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.storage-wrap {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.storage-id {
+  font-family: monospace;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.storage-usage-bar {
+  display: flex;
+  width: 100%;
+  height: 24px;
+  margin-top: 24px;
+  background: #eef1ea;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.storage-usage-segment {
+  height: 100%;
+  flex-shrink: 0;
+}
+
+.storage-usage-0 {
+  background: #81b998;
+}
+
+.storage-usage-1 {
+  background: #183e2e;
+}
+
+.storage-usage-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.storage-usage-legend > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.storage-legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.media-admin-table {
+  min-width: 1100px;
+}
+
+.unreferenced-table {
+  min-width: 900px;
+}
+
+.media-admin-table th,
+.unreferenced-table th {
+  background: #eef1ea;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.media-admin-table td,
+.unreferenced-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.media-admin-table td:first-child {
+  min-width: 170px;
+}
+
+.unreferenced-table td:first-child {
+  min-width: 220px;
+  max-width: 360px;
+}
+
+/* RATECARD ADMIN SYSTEM HEALTH */
+
+.system-health-summary {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(175px, 1fr)
+  );
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.system-health-summary article {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.system-health-summary span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.system-health-summary strong {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  color: #183e2e;
+}
+
+.system-service-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(240px, 1fr)
+  );
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.service-health-card {
+  min-width: 0;
+  border: 1px solid #d3d8d0;
+  border-radius: 10px;
+}
+
+.service-health-card .panel-heading {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.service-health-card h3 {
+  font-size: 14px;
+  margin: 0;
+}
+
+.service-health-latency {
+  font-size: 26px;
+  font-weight: 700;
+  color: #183e2e;
+  font-variant-numeric: tabular-nums;
+  margin: 16px 0 10px;
+}
+
+.system-capacity-progress {
+  width: 100%;
+  height: 16px;
+  margin: 12px 0;
+  accent-color: #183e2e;
+}
+
+.system-health-warning {
+  color: #a63232;
+  background: #fff4f4;
+  padding: 12px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.system-table {
+  min-width: 850px;
+}
+
+.system-table th {
+  background: #eef1ea;
+  font-size: 12px;
+}
+
+.system-migration-list {
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid #d3d8d0;
+  border-radius: 8px;
+}
+
+.system-migration-list summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.system-migration-list div {
+  padding: 8px 0;
+  border-bottom: 1px solid #edf0eb;
+  font-size: 12px;
+}

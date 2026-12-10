@@ -1,0 +1,13 @@
+﻿{
+  "name": "ratecard-api-staging",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-02",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "enable_nodejs_http_server_modules"
+  ],
+  "workers_dev": true,
+  "vars": {
+    "ALLOWED_ORIGINS": "https://ratecard-web-staging.ratecard.workers.dev"
+  }
+}

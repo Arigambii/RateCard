@@ -1,4 +1,4 @@
-﻿name: Deploy RateCard Production
+name: Deploy RateCard Production
 
 on:
   workflow_dispatch:
@@ -35,6 +35,30 @@ jobs:
       - name: Run application checks
         run: pnpm check
 
+      - name: Validate production environment isolation
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
+        run: |
+          set -euo pipefail
+
+          test "$NEXT_PUBLIC_SUPABASE_URL" = "https://ldquodyfwoqykxpegfpc.supabase.co"
+
+          test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+          test "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" != "sb_publishable_ci_placeholder"
+
+          case "$NEXT_PUBLIC_API_URL" in
+            https://ratecard-api.ratecard.workers.dev|https://ratecard-api.ratecard.workers.dev/|https://ratecard-api.ratecard.workers.dev/api/v1|https://ratecard-api.ratecard.workers.dev/api/v1/)
+              ;;
+            *)
+              echo "Invalid production API endpoint"
+              exit 1
+              ;;
+          esac
+
+          echo "Production environment isolation verified"
+
       - name: Build production web application
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
@@ -70,7 +94,9 @@ jobs:
 
       - name: Deployment summary
         run: |
-          echo "## RateCard Production Deployment" >> "$GITHUB_STEP_SUMMARY"
-          echo "- API: https://ratecard-api.ratecard.workers.dev" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Web: https://ratecard-web.ratecard.workers.dev" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Deployment completed successfully." >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## RateCard Production Deployment"
+            echo "- API: https://ratecard-api.ratecard.workers.dev"
+            echo "- Web: https://ratecard-web.ratecard.workers.dev"
+            echo "- Deployment completed successfully."
+          } >> "$GITHUB_STEP_SUMMARY"
