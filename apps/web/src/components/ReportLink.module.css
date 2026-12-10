@@ -1,0 +1,36 @@
+.reportLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #68736b;
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: none;
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: transparent;
+  transition: background .15s, color .15s;
+}
+
+.reportLink:hover {
+  color: #a63232;
+  background: #faf0f0;
+}
+
+.reportLink:focus-visible {
+  outline: 2px solid #438367;
+  outline-offset: 2px;
+}
+
+.reportLink svg {
+  flex-shrink: 0;
+}
+
+.compact {
+  padding: 6px;
+  min-width: 28px;
+  min-height: 28px;
+  box-sizing: border-box;
+  vertical-align: middle;
+}

@@ -293,6 +293,12 @@ export default function MyProfessionalProfile() {
 
         <div className={styles.ownerActions}>
           <Link
+            href="/saved"
+            className={styles.previewLink}
+          >
+            Saved posts
+          </Link>
+          <Link
             href="/profile/edit#images"
             className={styles.editButton}
           >

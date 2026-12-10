@@ -1,11 +1,16 @@
 'use client';
 
+import ReportLink from './ReportLink';
+
+
 import {
   useEffect,
   useState,
 } from 'react';
 
 import { supabase } from '../lib/supabase';
+import StudioMedia from './StudioMedia';
+import StudioEngagement from './StudioEngagement';
 
 import styles from './SocialProfile.module.css';
 
@@ -260,9 +265,29 @@ function StudioContent({
             </span>
           )}
 
-          <p className={styles.postBody}>
-            {post.body}
-          </p>
+          {post.body && (
+            <p className={styles.postBody}>
+              {post.body}
+            </p>
+          )}
+
+          <StudioMedia postId={post.post_id} />
+
+        <>
+                  <StudioEngagement postId={post.post_id} />
+
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    paddingTop: 4,
+                  }}>
+                    <ReportLink
+                      type="studio_post"
+                      id={post.post_id}
+                      compact
+                    />
+                  </div>
+                </>
         </article>
       ))}
 

@@ -1,5 +1,8 @@
 'use client';
 
+import ReportLink from './ReportLink';
+
+
 import ProfileContentTabs from './ProfileContentTabs';
 import PublicStudio from './PublicStudio';
 import socialStyles from './SocialProfile.module.css';
@@ -651,6 +654,12 @@ export default function ProfessionalProfile({
               <>
                   {ownerMode && (
                     <div className={socialStyles.ownerActions}>
+          <Link
+            href="/saved"
+            className={socialStyles.previewLink}
+          >
+            Saved posts
+          </Link>
                       <Link
                         href="/profile/edit"
                         className={socialStyles.editButton}
@@ -674,10 +683,62 @@ export default function ProfessionalProfile({
                     </div>
                   )}
 
-                  <SocialRelationship
+                  <>
+                  <>
+                    <SocialRelationship
           key={profile.identity_id + '-social'}
           identityId={profile.identity_id}
         />
+
+                    {!ownerMode && (
+                      <ReportLink
+                        type="identity"
+                        id={profile.identity_id}
+                        compact
+                      />
+                    )}
+                  </>
+
+                  {!ownerMode && (
+                    <Link
+                      href={`/messages?to=${encodeURIComponent(profile.handle)}`}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 7,
+                        border: '1px solid #dce3da',
+                        borderRadius: 24,
+                        padding: '9px 16px',
+                        color: '#183e2e',
+                        textDecoration: 'none',
+                        fontSize: 13,
+                        fontWeight: 600,
+                        background: 'white',
+                        marginTop: 8,
+                      }}
+                    >
+                      <svg
+                        width="17"
+                        height="17"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        aria-hidden="true"
+                      >
+                        <rect
+                          x="3" y="4"
+                          width="18" height="16"
+                          rx="3"
+                        />
+                        <path d="m3 6 9 7 9-7" />
+                      </svg>
+
+                      Message
+                    </Link>
+                  )}
+                </>
                 </>
 
 

@@ -293,8 +293,8 @@ SET LOCAL ROLE authenticated;
 -- Reject empty and oversized content.
 
 SELECT pg_temp.expect_error(
-    'Empty Studio post rejected',
-    'SELECT public.save_studio_post('''')',
+    'Empty Studio publication rejected',
+    'SELECT public.publish_studio_post('''')',
     '22023'
 );
 

@@ -1,0 +1,269 @@
+.engagement {
+  margin-top: 12px;
+  min-width: 0;
+  color: #526258;
+}
+
+.counts {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.counts:empty {
+  display: none;
+}
+
+.counts button,
+.commentActions button,
+.pagination button,
+.replyTarget button {
+  border: 0;
+  background: transparent;
+  color: #526258;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 7px 0 0;
+}
+
+.action,
+.selected {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  color: #68736b;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 5px 0;
+}
+
+.selected {
+  color: #183e2e;
+  font-weight: 650;
+}
+
+.toolbar > button:last-child {
+  margin-left: auto;
+}
+
+.action:hover,
+.selected:hover {
+  color: #183e2e;
+}
+
+.engagement button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.reactionWrapper {
+  position: relative;
+}
+
+.reactionPicker {
+  position: absolute;
+  z-index: 20;
+  bottom: 44px;
+  left: 0;
+  width: 180px;
+  background: white;
+  border: 1px solid #e1e6df;
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: 0 5px 25px rgba(24, 36, 30, .09);
+}
+
+.reactionPicker button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 10px;
+  border-radius: 7px;
+  color: #183e2e;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.reactionPicker button:hover,
+.reactionPicker button[aria-pressed="true"] {
+  background: #edf3ed;
+}
+
+.reactionPicker small {
+  margin-left: auto;
+}
+
+.comments {
+  border-top: 1px solid #edf0ed;
+  margin-top: 10px;
+  padding-top: 6px;
+}
+
+.comment,
+.reply {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 13px 0;
+}
+
+.reply {
+  margin-top: 8px;
+  padding-left: 10px;
+  border-left: 1px solid #e2e7df;
+}
+
+.commentAvatar {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e4ebe3;
+  color: #183e2e;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.commentContent {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.author {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+  color: #18241e;
+}
+
+.date {
+  display: block;
+  color: #788179;
+  font-size: 11px;
+  margin-top: 3px;
+}
+
+.commentContent p {
+  font-size: 14px;
+  color: #18241e;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  margin: 6px 0;
+}
+
+.commentActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 11px;
+}
+
+.commentComposer {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #edf0ed;
+}
+
+.inputRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inputRow textarea {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #e1e6df;
+  background: #f8faf7;
+  border-radius: 15px;
+  padding: 12px;
+  color: #18241e;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.submit {
+  border: 0;
+  border-radius: 20px;
+  padding: 10px 15px;
+  background: #183e2e;
+  color: white;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.replyTarget {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 9px;
+}
+
+.pagination {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  font-size: 12px;
+  padding: 12px 0;
+}
+
+.empty {
+  font-size: 12px;
+  text-align: center;
+  color: #788179;
+  padding: 12px;
+}
+
+.error {
+  font-size: 12px;
+  color: #a63232;
+  overflow-wrap: anywhere;
+}
+
+.engagement :focus-visible {
+  outline: 2px solid #438367;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .toolbar {
+    gap: 18px;
+  }
+
+  .reply {
+    padding-left: 6px;
+  }
+
+  .action,
+  .selected {
+    font-size: 11px;
+  }
+}

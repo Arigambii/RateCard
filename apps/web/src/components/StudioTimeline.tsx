@@ -1,5 +1,8 @@
 'use client';
 
+import ReportLink from './ReportLink';
+
+
 import {
   useEffect,
   useRef,
@@ -11,6 +14,8 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 import VerificationBadge from './VerificationBadge';
 import StudioComposer from './StudioComposer';
+import StudioMedia from './StudioMedia';
+import StudioEngagement from './StudioEngagement';
 
 import {
   getTimeline,
@@ -108,9 +113,29 @@ function TimelineEntry({
           </span>
         )}
 
-        <p className={styles.body}>
-          {post.body}
-        </p>
+        {post.body && (
+          <p className={styles.body}>
+            {post.body}
+          </p>
+        )}
+
+        <StudioMedia postId={post.post_id} />
+
+        <>
+                  <StudioEngagement postId={post.post_id} />
+
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    paddingTop: 4,
+                  }}>
+                    <ReportLink
+                      type="studio_post"
+                      id={post.post_id}
+                      compact
+                    />
+                  </div>
+                </>
       </div>
     </article>
   );
@@ -250,11 +275,7 @@ export default function StudioTimeline() {
       }
     }
 
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        refresh();
-      }
-    }, 30000);
+
 
     window.addEventListener('focus', refresh);
 
@@ -264,7 +285,7 @@ export default function StudioTimeline() {
     );
 
     return () => {
-      window.clearInterval(interval);
+
       window.removeEventListener('focus', refresh);
 
       document.removeEventListener(
@@ -373,6 +394,37 @@ export default function StudioTimeline() {
           )
         )}
       </nav>
+
+      <div className={styles.feedRefresh}>
+        <Link
+          href="/saved"
+          className={styles.savedShortcut}
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            aria-hidden="true"
+          >
+            <path d="M6 3h12v18l-6-4-6 4V3Z" />
+          </svg>
+          Saved
+        </Link>
+        <button
+          type="button"
+          className={styles.textButton}
+          disabled={loading}
+          onClick={() => {
+            generation.current += 1;
+            setRevision((old) => old + 1);
+          }}
+        >
+          Refresh feed
+        </button>
+      </div>
 
       {composerReady && (
         <StudioComposer
