@@ -1,3 +1,4 @@
+import { normalizeVerificationTier } from "./verification";
 import { supabase } from './supabase';
 
 import type {
@@ -213,6 +214,9 @@ export async function getPublicProfile(
   return {
     profile: {
       ...profile,
+      verification_tier: normalizeVerificationTier(
+        profile.verification_tier,
+      ),
       categories: Array.isArray(profile.categories)
         ? profile.categories
         : [],

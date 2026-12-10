@@ -1,0 +1,294 @@
+.workspace {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 16px 60px;
+  color: #18241e;
+}
+
+.workspace * {
+  box-sizing: border-box;
+}
+
+.eyebrow {
+  color: #526258;
+  letter-spacing: 2px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.title {
+  font-size: clamp(32px, 5vw, 54px);
+  letter-spacing: -2px;
+  font-weight: 600;
+  color: #183e2e;
+  margin: 10px 0;
+}
+
+.subtitle {
+  font-size: 15px;
+  color: #526258;
+  line-height: 1.7;
+  max-width: 650px;
+}
+
+.hero {
+  background: #183e2e;
+  color: white;
+  border-radius: 22px;
+  padding: clamp(22px, 4vw, 38px);
+  margin: 26px 0;
+  overflow-wrap: anywhere;
+}
+
+.hero h2 {
+  font-size: clamp(24px, 4vw, 38px);
+  font-weight: 600;
+  margin: 20px 0 8px;
+}
+
+.hero p {
+  line-height: 1.7;
+  color: #dce7df;
+  white-space: pre-wrap;
+}
+
+.heroLabel {
+  color: #dce7df;
+  letter-spacing: 2px;
+  font-size: 11px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  border-top: 1px solid #527261;
+  padding-top: 24px;
+  margin-top: 24px;
+}
+
+.stats strong {
+  display: block;
+  font-size: 25px;
+  font-weight: 600;
+}
+
+.stats span {
+  font-size: 12px;
+  color: #dce7df;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid #d3d8d0;
+  margin-bottom: 24px;
+  padding-bottom: 14px;
+}
+
+.button,
+.secondary,
+.danger,
+.tab,
+.activeTab {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 11px 16px;
+  min-height: 42px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.button,
+.activeTab {
+  background: #183e2e;
+  color: #ffffff;
+}
+
+.secondary,
+.tab {
+  background: #ffffff;
+  border-color: #d3d8d0;
+  color: #183e2e;
+}
+
+.danger {
+  background: #fffafa;
+  color: #a63232;
+  border-color: #ead5d5;
+}
+
+.workspace button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.workspace button:focus-visible,
+.workspace a:focus-visible,
+.workspace input:focus-visible,
+.workspace select:focus-visible,
+.workspace textarea:focus-visible {
+  outline: 2px solid #438367;
+  outline-offset: 3px;
+}
+
+.panel,
+.card {
+  background: #ffffff;
+  border: 1px solid #d3d8d0;
+  border-radius: 16px;
+  padding: clamp(16px, 3vw, 24px);
+  margin-bottom: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel h2,
+.card h3 {
+  color: #183e2e;
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+
+.card h3 {
+  font-size: 17px;
+}
+
+.card p,
+.panel p {
+  color: #526258;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 290px), 1fr)
+  );
+  gap: 16px;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.form label {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  color: #18241e;
+  border: 1px solid #d3d8d0;
+  border-radius: 9px;
+  background: #ffffff;
+  padding: 12px;
+}
+
+textarea.input {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.price {
+  color: #183e2e;
+  font-weight: 600;
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta {
+  color: #526258;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.tag {
+  background: #edf2ed;
+  color: #183e2e;
+  font-size: 11px;
+  border-radius: 20px;
+  padding: 6px 10px;
+}
+
+.notice {
+  background: #f6f5ef;
+  border-radius: 10px;
+  padding: 14px;
+  color: #526258;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.error {
+  background: #fef2f2;
+  color: #a63232;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.success {
+  background: #edf2ed;
+  color: #183e2e;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.deliverable {
+  padding: 14px;
+  border: 1px solid #d3d8d0;
+  border-radius: 10px;
+  display: grid;
+  gap: 10px;
+}
+
+.deliverable label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.link {
+  color: #183e2e;
+  font-size: 13px;
+  font-weight: 600;
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useEffect,
   useState,
   type ReactNode,
 } from 'react';
@@ -14,50 +15,237 @@ import {
 
 import { supabase } from '../../lib/supabase';
 
-type NavigationItem = {
+import {
+  getUnreadCount,
+  NOTIFICATION_EVENT,
+} from '../../lib/notifications';
+
+import {
+  getUnreadMessageCount,
+  MESSAGE_EVENT,
+} from '../../lib/directMessaging';
+
+import styles from './navigation.module.css';
+
+type IconName =
+  | 'home'
+  | 'discover'
+  | 'notifications'
+  | 'messages'
+  | 'network'
+  | 'saved'
+  | 'profile'
+  | 'create'
+  | 'more'
+  | 'logout'
+  | 'opportunities'
+  | 'settings';
+
+type Destination = {
   label: string;
   href: string;
-  available: boolean;
+  icon: IconName;
 };
 
-const navigationItems: NavigationItem[] = [
+const destinations: Destination[] = [
   {
     label: 'Home',
     href: '/dashboard',
-    available: true,
-  },
-  {
-    label: 'My profile',
-    href: '/profile',
-    available: true,
-  },
-  {
-    label: 'Portfolio',
-    href: '/portfolio',
-    available: true,
+    icon: 'home',
   },
   {
     label: 'Discover',
     href: '/discover',
-    available: false,
+    icon: 'discover',
   },
   {
-    label: 'Network',
-    href: '/network',
-    available: false,
+    label: 'Notifications',
+    href: '/notifications',
+    icon: 'notifications',
   },
   {
     label: 'Messages',
     href: '/messages',
-    available: false,
+    icon: 'messages',
+  },
+  {
+    label: 'Network',
+    href: '/network',
+    icon: 'network',
+  },
+  {
+    label: 'Saved',
+    href: '/saved',
+    icon: 'saved',
+  },
+  {
+    label: 'Profile',
+    href: '/profile',
+    icon: 'profile',
+  },
+  {
+    label: 'Opportunities',
+    href: '/opportunities',
+    icon: 'opportunities',
   },
 ];
+
+const settingsDestination: Destination = {
+  label: 'Settings',
+  href: '/settings',
+  icon: 'settings',
+};
+
+const desktopDestinations = [
+  ...destinations.filter(
+    (item) =>
+      item.icon !== 'saved' &&
+      item.icon !== 'profile'
+  ),
+  ...destinations.filter(
+    (item) =>
+      item.icon === 'saved' ||
+      item.icon === 'profile'
+  ),
+];
+
+const mobileDestinations: Destination[] = [
+  destinations[0],
+  destinations[1],
+  {
+    label: 'Create',
+    href: '/create',
+    icon: 'create',
+  },
+  destinations[4],
+  destinations[6],
+];
+
+function NavigationIcon({
+  name,
+}: {
+  name: IconName;
+}) {
+
+  const paths: Record<IconName, ReactNode> = {
+
+    home: (
+      <>
+        <path d="m3 10 9-7 9 7" />
+        <path d="M5 9v12h14V9" />
+        <path d="M9 21v-7h6v7" />
+      </>
+    ),
+
+    discover: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="m16 8-2.5 5.5L8 16l2.5-5.5L16 8Z" />
+      </>
+    ),
+
+    notifications: (
+      <>
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+        <path d="M10 21h4" />
+      </>
+    ),
+
+    messages: (
+      <>
+        <rect
+          x="3" y="4"
+          width="18" height="16"
+          rx="3"
+        />
+        <path d="m3 6 9 7 9-7" />
+      </>
+    ),
+
+    network: (
+      <>
+        <circle cx="9" cy="8" r="3" />
+        <path d="M2 21v-3a7 7 0 0 1 14 0v3" />
+        <path d="M16 5a3 3 0 0 1 0 6" />
+        <path d="M22 21v-3a6 6 0 0 0-4-5" />
+      </>
+    ),
+
+    opportunities: (
+      <>
+        <rect
+          x="3" y="7"
+          width="18" height="14"
+          rx="2"
+        />
+        <path d="M8 7V3h8v4M3 13h18M10 13v3h4v-3" />
+      </>
+    ),
+
+    saved: (
+      <path d="M6 3h12v18l-6-4-6 4V3Z" />
+    ),
+
+    profile: (
+      <>
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+      </>
+    ),
+
+    create: (
+      <>
+        <path d="M12 5v14" />
+        <path d="M5 12h14" />
+      </>
+    ),
+
+    more: (
+      <>
+        <circle cx="5" cy="12" r="1" />
+        <circle cx="12" cy="12" r="1" />
+        <circle cx="19" cy="12" r="1" />
+      </>
+    ),
+
+    settings: (
+      <>
+        <path d="M12 2h2l.7 2.8 2 .9 2.5-1.4 1.5 1.5-1.4 2.5.9 2L23 11v2l-2.8.7-.9 2 1.4 2.5-1.5 1.5-2.5-1.4-2 .9L14 22h-2l-.7-2.8-2-.9-2.5 1.4-1.5-1.5 1.4-2.5-.9-2L3 13v-2l2.8-.7.9-2-1.4-2.5 1.5-1.5 2.5 1.4 2-.9L12 2Z" />
+        <circle cx="13" cy="12" r="3" />
+      </>
+    ),
+
+    logout: (
+      <>
+        <path d="M10 4H4v16h6M10 12h11M17 8l4 4-4 4" />
+      </>
+    ),
+
+  };
+
+  return (
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[name]}
+    </svg>
+  );
+}
 
 export default function WorkspaceLayout({
   children,
 }: {
   children: ReactNode;
 }) {
+
   const pathname = usePathname();
   const router = useRouter();
 
@@ -67,315 +255,493 @@ export default function WorkspaceLayout({
   const [error, setError] =
     useState('');
 
-  // ==================================================
-  // ACTIVE NAVIGATION
-  // ==================================================
+  const [notifications, setNotifications] =
+    useState(0);
 
-  function isActive(href: string): boolean {
+  const [messages, setMessages] =
+    useState(0);
+
+  useEffect(() => {
+
+    let active = true;
+    let generation = 0;
+    let timer: number | undefined;
+
+    async function refresh() {
+
+      const current = ++generation;
+
+      try {
+
+        const {
+          data: { session },
+          error: authError,
+        } = await supabase.auth.getSession();
+
+        if (authError) throw authError;
+
+        if (!session) {
+
+          if (active) {
+            setNotifications(0);
+            setMessages(0);
+          }
+
+          return;
+
+        }
+
+        const results =
+          await Promise.allSettled([
+            getUnreadCount(),
+            getUnreadMessageCount(),
+          ]);
+
+        const {
+          data: { session: latest },
+        } = await supabase.auth.getSession();
+
+        if (
+          !active ||
+          current !== generation ||
+          latest?.user.id !== session.user.id ||
+          latest.access_token !==
+            session.access_token
+        ) return;
+
+        setNotifications(
+          results[0].status === 'fulfilled'
+            ? results[0].value
+            : 0
+        );
+
+        setMessages(
+          results[1].status === 'fulfilled'
+            ? results[1].value
+            : 0
+        );
+
+      } catch {
+
+        if (
+          active &&
+          current === generation
+        ) {
+          setNotifications(0);
+          setMessages(0);
+        }
+
+      }
+
+    }
+
+    function schedule() {
+
+      window.clearTimeout(timer);
+
+      timer = window.setTimeout(() => {
+        if (active) void refresh();
+      }, 0);
+
+    }
+
+    schedule();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(
+      (event) => {
+
+        if (event === 'INITIAL_SESSION') return;
+
+        generation += 1;
+
+        setNotifications(0);
+        setMessages(0);
+
+        schedule();
+
+      }
+    );
+
+    const interval = window.setInterval(() => {
+
+      if (
+        document.visibilityState === 'visible'
+      ) {
+        schedule();
+      }
+
+    }, 15000);
+
+    window.addEventListener(
+      NOTIFICATION_EVENT,
+      schedule
+    );
+
+    window.addEventListener(
+      MESSAGE_EVENT,
+      schedule
+    );
+
+    window.addEventListener(
+      'focus',
+      schedule
+    );
+
+    return () => {
+
+      active = false;
+      generation += 1;
+
+      subscription.unsubscribe();
+
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
+
+      window.removeEventListener(
+        NOTIFICATION_EVENT,
+        schedule
+      );
+
+      window.removeEventListener(
+        MESSAGE_EVENT,
+        schedule
+      );
+
+      window.removeEventListener(
+        'focus',
+        schedule
+      );
+
+    };
+
+  }, []);
+
+  function isActive(href: string) {
+
+    if (href === '/profile') {
+
+      return (
+        pathname === '/profile' ||
+        pathname.startsWith('/profile/') ||
+        pathname === '/rate-card' ||
+        pathname.startsWith('/rate-card/') ||
+        pathname === '/portfolio' ||
+        pathname.startsWith('/portfolio/')
+      );
+
+    }
+
     return (
       pathname === href ||
       pathname.startsWith(`${href}/`)
     );
+
   }
 
-  // ==================================================
-  // CENTRALISED SIGN OUT
-  // ==================================================
+  async function logout() {
 
-  async function handleLogout() {
     if (signingOut) return;
 
     setSigningOut(true);
     setError('');
 
     try {
+
       const { error: signOutError } =
         await supabase.auth.signOut({
           scope: 'local',
         });
 
-      if (signOutError) {
-        throw signOutError;
-      }
+      if (signOutError) throw signOutError;
 
       router.replace('/login');
       router.refresh();
 
     } catch {
+
       setError(
         'Unable to sign out. Please try again.'
       );
 
     } finally {
+
       setSigningOut(false);
+
     }
+
   }
 
-  // ==================================================
-  // PERSISTENT APPLICATION SHELL
-  // ==================================================
+  function countFor(icon: IconName) {
+
+    if (icon === 'notifications') {
+      return notifications;
+    }
+
+    if (icon === 'messages') {
+      return messages;
+    }
+
+    return 0;
+
+  }
+
+  function renderDestination(
+    destination: Destination,
+    mobile = false
+  ) {
+
+    const count =
+      countFor(destination.icon);
+
+    return (
+
+      <Link
+        key={destination.href}
+        href={destination.href}
+        aria-current={
+          isActive(destination.href)
+            ? 'page'
+            : undefined
+        }
+        aria-label={
+          count > 0
+            ? `${destination.label}, ${
+                count > 99 ? '99+' : count
+              } unread`
+            : destination.label
+        }
+        className={[
+          mobile
+            ? styles.mobileItem
+            : styles.navItem,
+
+          isActive(destination.href)
+            ? styles.active
+            : '',
+
+          destination.icon === 'create'
+            ? styles.mobileCreate
+            : '',
+        ].join(' ')}
+      >
+
+        <span className={styles.navIcon}>
+          <NavigationIcon
+            name={destination.icon}
+          />
+        </span>
+
+        <span className={styles.navLabel}>
+          {destination.label}
+        </span>
+
+        {count > 0 && (
+          <span className={styles.badge}>
+            {count > 99 ? '99+' : count}
+          </span>
+        )}
+
+      </Link>
+
+    );
+
+  }
+
+  function renderAccountMenu(
+    mobile = false
+  ) {
+
+    return (
+      <details
+        key={`${pathname}:${mobile}`}
+        className={
+          mobile
+            ? styles.mobileAccount
+            : styles.account
+        }
+      >
+
+        <summary
+          aria-label="Account menu"
+        >
+
+          <NavigationIcon
+            name={mobile ? 'more' : 'profile'}
+          />
+
+          {!mobile && (
+            <>
+              <span>My account</span>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={styles.accountChevron}
+                aria-hidden="true"
+              >
+                <path d="m6 15 6-6 6 6" />
+              </svg>
+            </>
+          )}
+
+        </summary>
+
+        <div className={styles.accountMenu}>
+
+          <Link href="/profile">
+            My profile
+          </Link>
+
+
+
+          <Link href="/profile/edit">
+            Edit profile
+          </Link>
+
+          <Link href="/opportunities">
+            Opportunities
+          </Link>
+
+          <Link href="/saved">
+            Saved posts
+          </Link>
+
+          <Link href="/portfolio">
+            My portfolio
+          </Link>
+
+          <Link href="/rate-card">
+            My rate card
+          </Link>
+
+          <button
+            type="button"
+            disabled={signingOut}
+            onClick={() => void logout()}
+          >
+            <NavigationIcon name="logout" />
+
+            {signingOut
+              ? 'Signing out...'
+              : 'Sign out'}
+          </button>
+
+        </div>
+
+      </details>
+    );
+
+  }
 
   return (
-    <div style={styles.workspace}>
+    <div className={styles.shell}>
 
-      <header style={styles.header}>
+      <header className={styles.mobileHeader}>
 
-        <div style={styles.headerContent}>
+        <Link
+          href="/dashboard"
+          className={styles.brand}
+        >
+          RateCard.
+        </Link>
 
-          {/* Brand and account controls */}
+        <div className={styles.headerActions}>
 
-          <div style={styles.brandRow}>
+          {destinations
+            .filter((item) =>
+              item.icon === 'notifications' ||
+              item.icon === 'messages'
+            )
+            .map((item) =>
+              renderDestination(item, true)
+            )}
 
-            <Link
-              href="/dashboard"
-              style={styles.brand}
-              aria-label="RateCard home"
-            >
-              RateCard.
-            </Link>
+          {renderDestination(settingsDestination, true)}
 
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={signingOut}
-              style={{
-                ...styles.signOutButton,
-
-                opacity: signingOut
-                  ? 0.6
-                  : 1,
-              }}
-            >
-              {signingOut
-                ? 'Signing out...'
-                : 'Sign out'}
-            </button>
-
-          </div>
-
-          {/* Persistent navigation */}
-
-          <nav
-            aria-label="Main navigation"
-            style={styles.navigation}
-          >
-
-            {navigationItems.map((item) => {
-
-              const active =
-                isActive(item.href);
-
-              if (!item.available) {
-                return (
-                  <span
-                    key={item.href}
-                    aria-disabled="true"
-                    title="Coming soon"
-                    style={styles.disabledLink}
-                  >
-                    {item.label}
-                  </span>
-                );
-              }
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={
-                    active
-                      ? 'page'
-                      : undefined
-                  }
-                  style={{
-                    ...styles.navLink,
-
-                    color: active
-                      ? '#183e2e'
-                      : '#526258',
-
-                    fontWeight: active
-                      ? 700
-                      : 500,
-
-                    borderBottomColor: active
-                      ? '#183e2e'
-                      : 'transparent',
-                  }}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-
-          </nav>
+          {renderAccountMenu(true)}
 
         </div>
 
       </header>
 
-      {/* Application-level error messages */}
+      <div className={styles.body}>
 
-      {error && (
-        <div
-          role="alert"
-          style={styles.errorContainer}
-        >
-          <p style={styles.errorMessage}>
-            {error}
-          </p>
+        <aside className={styles.sidebar}>
 
-          <button
-            type="button"
-            onClick={() => setError('')}
-            style={styles.dismissButton}
+          <Link
+            href="/dashboard"
+            className={styles.brand}
           >
-            Dismiss
-          </button>
+            RateCard.
+          </Link>
+
+          <nav
+            className={styles.navigation}
+            aria-label="Main navigation"
+          >
+
+            {desktopDestinations.map((item) =>
+              renderDestination(item)
+            )}
+
+          </nav>
+
+          <Link
+            href="/create"
+            className={styles.createButton}
+          >
+            <NavigationIcon name="create" />
+
+            <span>Create</span>
+          </Link>
+
+          <div className={styles.sidebarBottom}>
+
+            <div className={styles.utilityNavigation}>
+              {renderDestination(settingsDestination)}
+            </div>
+
+            {renderAccountMenu()}
+
+          </div>
+
+        </aside>
+
+        <div className={styles.content}>
+
+          {error && (
+            <p
+              className={styles.error}
+              role="alert"
+            >
+              {error}
+            </p>
+          )}
+
+          {children}
 
         </div>
-      )}
 
-      {/* Only this area changes during navigation */}
-
-      <div style={styles.pageContent}>
-        {children}
       </div>
+
+      <nav
+        className={styles.mobileNavigation}
+        aria-label="Mobile navigation"
+      >
+
+        {mobileDestinations.map((item) =>
+          renderDestination(item, true)
+        )}
+
+      </nav>
 
     </div>
   );
 }
-
-// ==================================================
-// APPLICATION SHELL STYLES
-// ==================================================
-
-const styles = {
-  workspace: {
-    minHeight: '100vh',
-    backgroundColor: '#f6f5ef',
-    color: '#18241e',
-  },
-
-  header: {
-    position: 'sticky' as const,
-    top: 0,
-    zIndex: 100,
-    backgroundColor: '#ffffff',
-    borderBottom: '1px solid #d3d8d0',
-    boxShadow: '0 2px 8px rgba(24, 36, 30, 0.04)',
-  },
-
-  headerContent: {
-    width: '100%',
-    maxWidth: '1200px',
-    margin: '0 auto',
-    padding: '0 24px',
-    boxSizing: 'border-box' as const,
-  },
-
-  brandRow: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '16px',
-    minHeight: '76px',
-  },
-
-  brand: {
-    fontSize: '28px',
-    fontWeight: 700,
-    letterSpacing: '-1px',
-    color: '#183e2e',
-    textDecoration: 'none',
-    flexShrink: 0,
-  },
-
-  signOutButton: {
-    backgroundColor: '#ffffff',
-    color: '#183e2e',
-    border: '1px solid #183e2e',
-    borderRadius: '8px',
-    padding: '10px 16px',
-    fontSize: '13px',
-    fontWeight: 600,
-    cursor: 'pointer',
-    fontFamily: 'inherit',
-    whiteSpace: 'nowrap' as const,
-  },
-
-  navigation: {
-    display: 'flex',
-    alignItems: 'stretch',
-    gap: '28px',
-    overflowX: 'auto' as const,
-    whiteSpace: 'nowrap' as const,
-    scrollbarWidth: 'thin' as const,
-  },
-
-  navLink: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '16px 4px',
-    minHeight: '48px',
-    boxSizing: 'border-box' as const,
-    fontSize: '14px',
-    textDecoration: 'none',
-    borderBottomWidth: '3px',
-    borderBottomStyle: 'solid' as const,
-    flexShrink: 0,
-    transition:
-      'color 150ms ease, border-color 150ms ease',
-  },
-
-  disabledLink: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '16px 4px',
-    minHeight: '48px',
-    boxSizing: 'border-box' as const,
-    borderBottom: '3px solid transparent',
-    fontSize: '14px',
-    fontWeight: 500,
-    color: '#a0a8a2',
-    cursor: 'default',
-    flexShrink: 0,
-  },
-
-  pageContent: {
-    width: '100%',
-    minWidth: 0,
-    minHeight: 'calc(100vh - 130px)',
-  },
-
-  errorContainer: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap' as const,
-    gap: '12px',
-    maxWidth: '1200px',
-    margin: '16px auto',
-    padding: '16px',
-    backgroundColor: '#fef2f2',
-    border: '1px solid #fecaca',
-    borderRadius: '8px',
-  },
-
-  errorMessage: {
-    fontSize: '14px',
-    color: '#b91c1c',
-  },
-
-  dismissButton: {
-    backgroundColor: 'transparent',
-    color: '#b91c1c',
-    border: '1px solid #b91c1c',
-    borderRadius: '6px',
-    padding: '8px 12px',
-    fontSize: '12px',
-    cursor: 'pointer',
-  },
-};

@@ -1,0 +1,172 @@
+import { supabase } from './supabase';
+
+export type MyProfile = {
+  identity_id: string;
+  handle: string;
+  display_name: string;
+  bio: string | null;
+  headline: string | null;
+  city: string | null;
+  country_code: string | null;
+  availability: string;
+  status: string;
+  audience: string;
+  categories: {
+    id: string;
+    name: string;
+    kind: string;
+  }[];
+  avatarUrl: string | null;
+  coverUrl: string | null;
+};
+
+export async function getMyProfessionalProfile():
+  Promise<MyProfile | null> {
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    throw new Error('Please sign in again.');
+  }
+
+  const {
+    data: account,
+    error: accountError,
+  } = await supabase
+    .from('users')
+    .select('id, status')
+    .eq('auth_subject', user.id)
+    .single();
+
+  if (accountError) throw accountError;
+
+  if (!account || account.status !== 'active') {
+    throw new Error('Your account is unavailable.');
+  }
+
+  const {
+    data: professional,
+    error: profileError,
+  } = await supabase
+    .from('individual_profiles')
+    .select(
+      'identity_id, headline, city, country_code, availability'
+    )
+    .eq('user_id', account.id)
+    .maybeSingle();
+
+  if (profileError) throw profileError;
+
+  if (!professional) return null;
+
+  const identityId = professional.identity_id;
+
+  const [
+    identityResult,
+    categoryResult,
+    mediaResult,
+  ] = await Promise.all([
+    supabase
+      .from('identities')
+      .select(
+        'id, handle, display_name, bio, status, audience'
+      )
+      .eq('id', identityId)
+      .single(),
+
+    supabase
+      .from('identity_categories')
+      .select('category_id')
+      .eq('identity_id', identityId),
+
+    supabase
+      .from('identity_media')
+      .select('media_type, storage_path')
+      .eq('identity_id', identityId),
+  ]);
+
+  if (identityResult.error) {
+    throw identityResult.error;
+  }
+
+  if (categoryResult.error) {
+    throw categoryResult.error;
+  }
+
+  if (mediaResult.error) {
+    throw mediaResult.error;
+  }
+
+  const identity = identityResult.data;
+
+  const categoryIds = (
+    categoryResult.data ?? []
+  ).map((item) => item.category_id);
+
+  let categories: MyProfile['categories'] = [];
+
+  if (categoryIds.length > 0) {
+    const { data, error } = await supabase
+      .from('categories')
+      .select('id, name, kind')
+      .in('id', categoryIds)
+      .order('name');
+
+    if (error) throw error;
+
+    categories = data ?? [];
+  }
+
+  async function signMedia(
+    type: 'avatar' | 'cover'
+  ): Promise<string | null> {
+
+    const record = mediaResult.data?.find(
+      (item) =>
+        item.media_type === type &&
+        item.storage_path.startsWith(
+          `${identityId}/${type}/`
+        )
+    );
+
+    if (!record) return null;
+
+    const { data, error } = await supabase.storage
+      .from('identity-media')
+      .createSignedUrl(
+        record.storage_path,
+        300
+      );
+
+    return error
+      ? null
+      : data?.signedUrl ?? null;
+  }
+
+  const [avatarUrl, coverUrl] =
+    await Promise.all([
+      signMedia('avatar'),
+      signMedia('cover'),
+    ]);
+
+  return {
+    identity_id: identity.id,
+    handle: identity.handle,
+    display_name: identity.display_name,
+    bio: identity.bio,
+    status: identity.status,
+    audience: identity.audience,
+
+    headline: professional.headline,
+    city: professional.city,
+    country_code: professional.country_code,
+    availability: professional.availability,
+
+    categories,
+    avatarUrl,
+    coverUrl,
+  };
+}

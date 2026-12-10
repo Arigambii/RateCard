@@ -1,3 +1,4 @@
+import IdentityVerificationPanel from '@/components/IdentityVerificationPanel';
 import CreatorModerationPanel from '@/components/CreatorModerationPanel';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -107,6 +108,8 @@ export default async function CreatorDetailsPage({
         <RefreshButton />
 
       </div>
+
+      <IdentityVerificationPanel identityId={identityId} />
 
       <div className="metric-grid">
 
