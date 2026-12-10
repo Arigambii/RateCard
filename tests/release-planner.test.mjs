@@ -1,3 +1,4 @@
+import { validateRecoveryMode } from '../scripts/release-planner.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -218,4 +219,30 @@ test('cancelled deployment blocks release', () => {
       admin: 'skipped'
     })
   );
+});
+
+test('normal deployment permits automatic mode', () => {
+  assert.equal(validateRecoveryMode('auto', false), true);
+});
+
+test('incomplete deployment blocks selective automatic mode', () => {
+  assert.throws(
+    () => validateRecoveryMode('auto', true),
+    /Incomplete production deployment/
+  );
+});
+
+test('incomplete deployment blocks admin-only mode', () => {
+  assert.throws(
+    () => validateRecoveryMode('admin', true),
+    /Incomplete production deployment/
+  );
+});
+
+test('incomplete deployment permits full recovery', () => {
+  assert.equal(validateRecoveryMode('all', true), true);
+});
+
+test('incomplete deployment permits read-only planning', () => {
+  assert.equal(validateRecoveryMode('plan', true), true);
 });
