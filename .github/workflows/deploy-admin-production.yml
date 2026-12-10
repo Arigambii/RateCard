@@ -376,10 +376,12 @@ jobs:
 
       - name: Deployment summary
         run: |
-          echo "## RateCard Administration Production" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Worker: ratecard-admin-production" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Environment: production" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Endpoint: enabled and Access protected" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Preview URLs: disabled" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Access redirect checks: passed" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## RateCard Administration Production"
+            echo "- Worker: ratecard-admin-production"
+            echo "- Environment: production"
+            echo "- Source: $GITHUB_SHA"
+            echo "- Endpoint: enabled and Access protected"
+            echo "- Preview URLs: disabled"
+            echo "- Access redirect checks: passed"
+          } >> "$GITHUB_STEP_SUMMARY"

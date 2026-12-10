@@ -94,7 +94,9 @@ jobs:
 
       - name: Deployment summary
         run: |
-          echo "## RateCard Production Deployment" >> "$GITHUB_STEP_SUMMARY"
-          echo "- API: https://ratecard-api.ratecard.workers.dev" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Web: https://ratecard-web.ratecard.workers.dev" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Deployment completed successfully." >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## RateCard Production Deployment"
+            echo "- API: https://ratecard-api.ratecard.workers.dev"
+            echo "- Web: https://ratecard-web.ratecard.workers.dev"
+            echo "- Deployment completed successfully."
+          } >> "$GITHUB_STEP_SUMMARY"
