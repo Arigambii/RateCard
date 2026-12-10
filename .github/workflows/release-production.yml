@@ -56,9 +56,47 @@ jobs:
           MIGRATIONS_CONFIRMED: ${{ inputs.migrations_confirmed }}
         run: node scripts/release-plan-cli.mjs
 
+  reserve:
+    name: Record production deployment in progress
+    needs: plan
+    if: github.ref == 'refs/heads/main' && inputs.mode != 'plan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Record deployment marker
+        shell: bash
+        env:
+          RELEASE_MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+
+          git fetch origin main --tags
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+
+          marker="refs/tags/ratecard-production-in-progress"
+
+          existing="$(git ls-remote --refs origin "$marker")"
+
+          if [[ -n "$existing" ]]; then
+            test "$RELEASE_MODE" = "all"
+            echo "Recovering an incomplete deployment."
+          else
+            git push origin "$GITHUB_SHA:$marker"
+          fi
+
+          echo "Production deployment marker recorded."
+
   consumer:
     name: Deploy affected consumer applications
-    needs: plan
+    needs: [plan, reserve]
     if: inputs.mode != 'plan' && (needs.plan.outputs.api == 'true' || needs.plan.outputs.web == 'true')
     uses: ./.github/workflows/deploy-production.yml
     with:
@@ -70,12 +108,14 @@ jobs:
     name: Deploy affected administration application
     needs:
       - plan
+      - reserve
       - consumer
     if: >-
       always() &&
       !cancelled() &&
       inputs.mode != 'plan' &&
       needs.plan.result == 'success' &&
+      needs.reserve.result == 'success' &&
       (needs.consumer.result == 'success' || needs.consumer.result == 'skipped') &&
       needs.plan.outputs.admin == 'true'
     uses: ./.github/workflows/deploy-admin-production.yml
@@ -85,13 +125,15 @@ jobs:
     name: Validate deployment results
     needs:
       - plan
+      - reserve
       - consumer
       - administration
     if: >-
       always() &&
       !cancelled() &&
       inputs.mode != 'plan' &&
-      needs.plan.result == 'success'
+      needs.plan.result == 'success' &&
+      needs.reserve.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -217,7 +259,14 @@ jobs:
           git tag -a "$RELEASE_VERSION" "$GITHUB_SHA" \
             -m "RateCard production release $RELEASE_VERSION"
 
-          git push origin "refs/tags/$RELEASE_VERSION"
+          marker="refs/tags/ratecard-production-in-progress"
+
+          existing="$(git ls-remote --refs origin "$marker")"
+          test -n "$existing"
+
+          git push --atomic origin \
+            "refs/tags/$RELEASE_VERSION" \
+            ":$marker"
 
           {
             echo "## Production release complete"

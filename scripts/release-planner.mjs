@@ -132,3 +132,17 @@ export function verifyDeploymentResults(plan, results) {
 
   return true;
 }
+
+export function validateRecoveryMode(mode, recoveryRequired) {
+  if (
+    recoveryRequired &&
+    mode !== 'plan' &&
+    mode !== 'all'
+  ) {
+    throw new Error(
+      'Incomplete production deployment detected. Use all mode.'
+    );
+  }
+
+  return true;
+}

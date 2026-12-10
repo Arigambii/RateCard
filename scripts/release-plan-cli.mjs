@@ -3,7 +3,8 @@ import { appendFileSync } from 'node:fs';
 
 import {
   planRelease,
-  validateReleaseVersion
+  validateReleaseVersion,
+  validateRecoveryMode
 } from './release-planner.mjs';
 
 const git = (...args) =>
@@ -31,6 +32,17 @@ if (mode !== 'plan') {
     throw new Error('Production source is no longer current');
   }
 }
+
+const marker = git(
+  'ls-remote',
+  '--refs',
+  'origin',
+  'refs/tags/ratecard-production-in-progress'
+);
+
+const recoveryRequired = marker.length > 0;
+
+validateRecoveryMode(mode, recoveryRequired);
 
 const tags = git(
   'tag',
@@ -80,6 +92,7 @@ const report = [
   `- Baseline: ${baseline}`,
   `- Source: ${git('rev-parse', 'HEAD')}`,
   `- Mode: ${mode}`,
+  `- Full recovery required: ${recoveryRequired}`,
   `- API: ${plan.api}`,
   `- Website: ${plan.web}`,
   `- Administration: ${plan.admin}`,
