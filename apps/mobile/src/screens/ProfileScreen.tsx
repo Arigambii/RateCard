@@ -1,3 +1,8 @@
+import VerificationBadge from '../components/VerificationBadge';
+import {
+  normalizeVerificationTier,
+  type VerificationTier,
+} from '../lib/verification';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -38,6 +43,9 @@ type Props = {
 export default function ProfileScreen({ onBack }: Props) {
   const [identityId, setIdentityId] =
     useState<string | null>(null);
+
+  const [verificationTier, setVerificationTier] =
+    useState<VerificationTier>("none");
 
   const [version, setVersion] = useState(1);
 
@@ -171,6 +179,26 @@ export default function ProfileScreen({ onBack }: Props) {
           if (assignedError) throw assignedError;
 
           if (!mounted) return;
+
+          const {
+            data: verificationData,
+            error: verificationError,
+          } = await supabase.rpc(
+            'get_my_identity_verification',
+            {
+              p_identity_id: identity.id,
+            }
+          );
+
+          if (!mounted) return;
+
+          setVerificationTier(
+            verificationError
+              ? 'none'
+              : normalizeVerificationTier(
+                  verificationData
+                )
+          );
 
           setIdentityId(identity.id);
           setVersion(identity.version);
@@ -506,9 +534,23 @@ export default function ProfileScreen({ onBack }: Props) {
 
         <View style={styles.card}>
 
-          <Text style={styles.cardHeading}>
-            Basic information
-          </Text>
+          <View style={{
+  flexDirection: 'row',
+  alignItems: 'center',
+  marginBottom: 12,
+}}>
+  <Text style={{
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#18241e',
+  }}>
+    Basic information
+  </Text>
+  <VerificationBadge
+    tier={verificationTier}
+    size={20}
+  />
+</View>
 
           <Text style={styles.label}>Username</Text>
 
@@ -719,7 +761,7 @@ export default function ProfileScreen({ onBack }: Props) {
                               styles.categorySelectedText,
                           ]}
                         >
-                          {selected ? '✓ ' : ''}
+                          {selected ? 'âœ“ ' : ''}
                           {category.name}
                         </Text>
                       </Pressable>

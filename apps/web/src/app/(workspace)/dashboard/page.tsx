@@ -1,5 +1,13 @@
 'use client';
 
+import HomeProfileAvatar from '../../../components/HomeProfileAvatar';
+
+import VerificationBadge from '../../../components/VerificationBadge';
+import {
+  normalizeVerificationTier,
+  type VerificationTier,
+} from '../../../lib/verification';
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -96,6 +104,9 @@ export default function DashboardPage() {
 
   const [identity, setIdentity] =
     useState<Identity | null>(null);
+
+  const [verificationTier, setVerificationTier] =
+    useState<VerificationTier>("none");
 
   const [categoryCount, setCategoryCount] =
     useState(0);
@@ -207,6 +218,26 @@ export default function DashboardPage() {
 
           if (!mounted) return;
 
+          const {
+            data: verificationData,
+            error: verificationError,
+          } = await supabase.rpc(
+            'get_my_identity_verification',
+            {
+              p_identity_id: identityData.id,
+            }
+          );
+
+          if (!mounted) return;
+
+          setVerificationTier(
+            verificationError
+              ? 'none'
+              : normalizeVerificationTier(
+                  verificationData
+                )
+          );
+
           setIdentity(identityData);
           setCategoryCount(count || 0);
         }
@@ -239,6 +270,7 @@ export default function DashboardPage() {
           setEmail('');
           setAccount(null);
           setIdentity(null);
+          setVerificationTier('none');
           setProfile(null);
           setCategoryCount(0);
 
@@ -390,16 +422,22 @@ export default function DashboardPage() {
 
                   <div style={styles.profileSummary}>
 
-                    <div style={styles.avatar}>
-                      {getInitials(
-                        identity.display_name
-                      )}
-                    </div>
+                    <HomeProfileAvatar
+  key={identity.id}
+  identityId={identity.id}
+  displayName={identity.display_name}
+  initials={getInitials(identity.display_name)}
+  size={70}
+/>
 
                     <div style={{ minWidth: 0 }}>
 
                       <h3 style={styles.profileName}>
                         {identity.display_name}
+                        <VerificationBadge
+                          tier={verificationTier}
+                          size={22}
+                        />
                       </h3>
 
                       <p style={styles.handle}>

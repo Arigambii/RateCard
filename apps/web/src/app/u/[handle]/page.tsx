@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { supabase } from '../../../lib/supabase';
 import PublicPortfolio from '../../../components/PublicPortfolio';
 import PublicProfileBackButton from '../../../components/PublicProfileBackButton';
+import VerificationBadge from '../../../components/VerificationBadge';
+import type { VerificationTier } from '../../../lib/verification';
 
 type IdentityMedia = {
   media_type: 'avatar' | 'cover';
@@ -28,6 +30,7 @@ type PublicProfile = {
   identity_id: string;
   handle: string;
   display_name: string;
+  verification_tier?: VerificationTier;
   headline: string | null;
   bio: string | null;
   city: string | null;
@@ -618,6 +621,7 @@ export default function PublicProfilePage() {
 
                 <h1 style={styles.name}>
                   {profile.display_name}
+            <VerificationBadge tier={profile.verification_tier} />
                 </h1>
 
                 <p style={styles.handle}>

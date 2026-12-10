@@ -1,5 +1,11 @@
 'use client';
 
+import VerificationBadge from '../../../components/VerificationBadge';
+import {
+  normalizeVerificationTier,
+  type VerificationTier,
+} from '../../../lib/verification';
+
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -36,7 +42,11 @@ function getErrorMessage(error: unknown): string {
 export default function ProfilePage() {
   const router = useRouter();
 
-  const [identityId, setIdentityId] = useState<string | null>(null);
+  const [identityId, setIdentityId] =
+    useState<string | null>(null);
+
+  const [verificationTier, setVerificationTier] =
+    useState<VerificationTier>("none");
   const [version, setVersion] = useState(1);
 
   const [handle, setHandle] = useState('');
@@ -143,6 +153,26 @@ export default function ProfilePage() {
 
           if (!mounted) return;
 
+          const {
+            data: verificationData,
+            error: verificationError,
+          } = await supabase.rpc(
+            'get_my_identity_verification',
+            {
+              p_identity_id: identity.id,
+            }
+          );
+
+          if (!mounted) return;
+
+          setVerificationTier(
+            verificationError
+              ? 'none'
+              : normalizeVerificationTier(
+                  verificationData
+                )
+          );
+
           setIdentityId(identity.id);
           setVersion(identity.version);
 
@@ -196,7 +226,7 @@ export default function ProfilePage() {
 
     if (!/^[a-z0-9_]{3,30}$/.test(candidate)) {
       setHandleMessage(
-        'Use 3–30 letters, numbers or underscores.'
+        'Use 3â€“30 letters, numbers or underscores.'
       );
       return;
     }
@@ -423,8 +453,12 @@ export default function ProfilePage() {
             <div style={styles.card}>
 
               <h3 style={styles.cardHeading}>
-                Basic information
-              </h3>
+  Basic information
+  <VerificationBadge
+    tier={verificationTier}
+    size={20}
+  />
+</h3>
 
               <label htmlFor="handle" style={styles.label}>
                 Username
@@ -627,7 +661,7 @@ export default function ProfilePage() {
                                 : '#18241e',
                             }}
                           >
-                            {selected ? '✓ ' : ''}
+                            {selected ? 'âœ“ ' : ''}
                             {category.name}
                           </button>
                         );
