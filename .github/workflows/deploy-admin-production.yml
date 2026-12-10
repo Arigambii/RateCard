@@ -1,14 +1,10 @@
 name: RateCard Administration Production
 
 on:
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
-
-concurrency:
-  group: ratecard-admin-production-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
 
@@ -63,7 +59,7 @@ jobs:
     name: Deploy restricted administration Worker
     needs: validate
 
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.workflow == 'Release RateCard Production'
 
     runs-on: ubuntu-latest
     timeout-minutes: 20

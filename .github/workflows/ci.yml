@@ -45,3 +45,37 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_ci_placeholder"
           RATECARD_MONITORING_ENVIRONMENT: "local"
         run: pnpm build:admin
+
+  release-planning:
+    name: Validate production release planning
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Test deployment planner
+        run: node --test tests/release-planner.test.mjs
+
+      - name: Test release planning against Git history
+        env:
+          RELEASE_VERSION: v999999.0.0
+          RELEASE_MODE: plan
+          MIGRATIONS_CONFIRMED: 'false'
+        run: node scripts/release-plan-cli.mjs
+
+      - name: Validate production workflow syntax
+        run: |
+          docker run --rm \
+            -v "$PWD:/repo:ro" \
+            -w /repo \
+            rhysd/actionlint:1.7.7 \
+            .github/workflows/release-production.yml \
+            .github/workflows/deploy-production.yml \
+            .github/workflows/deploy-admin-production.yml

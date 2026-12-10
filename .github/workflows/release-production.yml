@@ -1,0 +1,277 @@
+name: Release RateCard Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version, for example v0.3.0'
+        required: true
+        type: string
+      mode:
+        description: 'Deployment mode'
+        required: true
+        default: plan
+        type: choice
+        options:
+          - plan
+          - auto
+          - all
+          - admin
+      migrations_confirmed:
+        description: 'Pending production migrations reviewed and applied'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ratecard-production-release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Validate and plan release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    outputs:
+      api: ${{ steps.detect.outputs.api }}
+      web: ${{ steps.detect.outputs.web }}
+      admin: ${{ steps.detect.outputs.admin }}
+
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Calculate deployment plan
+        id: detect
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_MODE: ${{ inputs.mode }}
+          MIGRATIONS_CONFIRMED: ${{ inputs.migrations_confirmed }}
+        run: node scripts/release-plan-cli.mjs
+
+  reserve:
+    name: Record production deployment in progress
+    needs: plan
+    if: github.ref == 'refs/heads/main' && inputs.mode != 'plan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Record deployment marker
+        shell: bash
+        env:
+          RELEASE_MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+
+          git fetch origin main --tags
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+
+          marker="refs/tags/ratecard-production-in-progress"
+
+          existing="$(git ls-remote --refs origin "$marker")"
+
+          if [[ -n "$existing" ]]; then
+            test "$RELEASE_MODE" = "all"
+            echo "Recovering an incomplete deployment."
+          else
+            git push origin "$GITHUB_SHA:$marker"
+          fi
+
+          echo "Production deployment marker recorded."
+
+  consumer:
+    name: Deploy affected consumer applications
+    needs: [plan, reserve]
+    if: inputs.mode != 'plan' && (needs.plan.outputs.api == 'true' || needs.plan.outputs.web == 'true')
+    uses: ./.github/workflows/deploy-production.yml
+    with:
+      deploy_api: ${{ needs.plan.outputs.api == 'true' }}
+      deploy_web: ${{ needs.plan.outputs.web == 'true' }}
+    secrets: inherit
+
+  administration:
+    name: Deploy affected administration application
+    needs:
+      - plan
+      - reserve
+      - consumer
+    if: >-
+      always() &&
+      !cancelled() &&
+      inputs.mode != 'plan' &&
+      needs.plan.result == 'success' &&
+      needs.reserve.result == 'success' &&
+      (needs.consumer.result == 'success' || needs.consumer.result == 'skipped') &&
+      needs.plan.outputs.admin == 'true'
+    uses: ./.github/workflows/deploy-admin-production.yml
+    secrets: inherit
+
+  deployment_gate:
+    name: Validate deployment results
+    needs:
+      - plan
+      - reserve
+      - consumer
+      - administration
+    if: >-
+      always() &&
+      !cancelled() &&
+      inputs.mode != 'plan' &&
+      needs.plan.result == 'success' &&
+      needs.reserve.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate required deployment outcomes
+        env:
+          API_REQUIRED: ${{ needs.plan.outputs.api }}
+          WEB_REQUIRED: ${{ needs.plan.outputs.web }}
+          ADMIN_REQUIRED: ${{ needs.plan.outputs.admin }}
+          CONSUMER_RESULT: ${{ needs.consumer.result }}
+          ADMIN_RESULT: ${{ needs.administration.result }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {
+            verifyDeploymentResults
+          } from './scripts/release-planner.mjs';
+
+          verifyDeploymentResults({
+            api: process.env.API_REQUIRED === 'true',
+            web: process.env.WEB_REQUIRED === 'true',
+            admin: process.env.ADMIN_REQUIRED === 'true'
+          }, {
+            consumer: process.env.CONSUMER_RESULT,
+            admin: process.env.ADMIN_RESULT
+          });
+          NODE
+
+
+  verify:
+    name: Verify production services
+    needs: deployment_gate
+    if: inputs.mode != 'plan' && needs.deployment_gate.result == 'success'
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Verify API and website
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          curl --fail --silent --show-error \
+            --retry 5 --retry-all-errors --max-time 15 \
+            https://ratecard-api.ratecard.workers.dev/api/v1/health \
+            | jq -e '.status == "ok"'
+
+          curl --fail --silent --show-error \
+            --retry 5 --retry-all-errors --max-time 15 \
+            https://ratecard-web.ratecard.workers.dev \
+            --output /dev/null
+
+      - name: Verify administration perimeter
+        run: |
+          node --input-type=module <<'NODE'
+          const base =
+            'https://ratecard-admin-production.ratecard.workers.dev';
+
+          const issuer =
+            'https://lively-flower-4f5e.cloudflareaccess.com';
+
+          const audience =
+            '8e84b511dcc1f5bfc8125b757f83bc43a42591dc823ea92781dbf09d52e249de';
+
+          for (const path of ['/', '/login', '/dashboard', '/mfa', '/security']) {
+            const response = await fetch(base + path, {
+              redirect: 'manual',
+              signal: AbortSignal.timeout(15000)
+            });
+
+            const location = response.headers.get('location');
+
+            if (response.status !== 302 || !location) {
+              throw new Error(`Access protection failed: ${path}`);
+            }
+
+            const target = new URL(location);
+
+            if (
+              target.origin !== issuer ||
+              !target.pathname.startsWith('/cdn-cgi/access/login') ||
+              target.searchParams.get('kid') !== audience
+            ) {
+              throw new Error(`Access configuration mismatch: ${path}`);
+            }
+
+            await response.body?.cancel();
+            console.log(`[PASS] ${path}`);
+          }
+          NODE
+
+  publish:
+    name: Publish validated release tag
+    needs: verify
+    if: github.ref == 'refs/heads/main' && inputs.mode != 'plan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Publish release tag
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin main --tags
+
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+
+          git tag -a "$RELEASE_VERSION" "$GITHUB_SHA" \
+            -m "RateCard production release $RELEASE_VERSION"
+
+          marker="refs/tags/ratecard-production-in-progress"
+
+          existing="$(git ls-remote --refs origin "$marker")"
+          test -n "$existing"
+
+          git push --atomic origin \
+            "refs/tags/$RELEASE_VERSION" \
+            ":$marker"
+
+          {
+            echo "## Production release complete"
+            echo "- Version: $RELEASE_VERSION"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Automated production health checks: passed"
+            echo "- Release tag: published"
+          } >> "$GITHUB_STEP_SUMMARY"
