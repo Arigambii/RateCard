@@ -1,3 +1,4 @@
+import ExternalPlatformManager from '../components/ExternalPlatformManager';
 import VerificationBadge from '../components/VerificationBadge';
 import {
   normalizeVerificationTier,
@@ -761,7 +762,7 @@ export default function ProfileScreen({ onBack }: Props) {
                               styles.categorySelectedText,
                           ]}
                         >
-                          {selected ? 'âœ“ ' : ''}
+                          {selected ? 'Ã¢Å“â€œ ' : ''}
                           {category.name}
                         </Text>
                       </Pressable>
@@ -996,7 +997,13 @@ export default function ProfileScreen({ onBack }: Props) {
           </Pressable>
         )}
 
-      </ScrollView>
+
+      {identityId && (
+        <ExternalPlatformManager
+          identityId={identityId}
+        />
+      )}
+</ScrollView>
     </KeyboardAvoidingView>
   );
 }

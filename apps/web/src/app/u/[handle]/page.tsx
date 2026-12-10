@@ -6,6 +6,7 @@ import Link from 'next/link';
 
 import { supabase } from '../../../lib/supabase';
 import PublicPortfolio from '../../../components/PublicPortfolio';
+import PublicExternalPlatforms from '../../../components/PublicExternalPlatforms';
 import PublicProfileBackButton from '../../../components/PublicProfileBackButton';
 import VerificationBadge from '../../../components/VerificationBadge';
 import type { VerificationTier } from '../../../lib/verification';
@@ -777,10 +778,17 @@ export default function PublicProfilePage() {
 
         {/* Functional public portfolio gallery */}
 
-        <PublicPortfolio
+        <>
+          <PublicExternalPlatforms
+            key={profile.identity_id + '-platforms'}
+            handle={profile.handle}
+          />
+
+          <PublicPortfolio
           key={profile.identity_id}
           handle={profile.handle}
         />
+        </>
 
         {/* Future campaigns module */}
 

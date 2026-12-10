@@ -1,3 +1,4 @@
+import PublicExternalPlatforms from '../components/PublicExternalPlatforms';
 import VerificationBadge from "../components/VerificationBadge";
 import {
   useCallback,
@@ -512,7 +513,11 @@ export default function PublicProfileScreen({
               Create opportunities.
             </Text>
           </View>
-        </ScrollView>
+
+      <PublicExternalPlatforms
+        handle={handle}
+      />
+</ScrollView>
       )}
     </SafeAreaView>
   );

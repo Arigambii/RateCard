@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '../../../lib/supabase';
 import IdentityMediaManager from '../../../components/IdentityMediaManager';
+import ExternalPlatformManager from '../../../components/ExternalPlatformManager';
 
 type Category = {
   id: string;
@@ -226,7 +227,7 @@ export default function ProfilePage() {
 
     if (!/^[a-z0-9_]{3,30}$/.test(candidate)) {
       setHandleMessage(
-        'Use 3â€“30 letters, numbers or underscores.'
+        'Use 3ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“30 letters, numbers or underscores.'
       );
       return;
     }
@@ -661,7 +662,7 @@ export default function ProfilePage() {
                                 : '#18241e',
                             }}
                           >
-                            {selected ? 'âœ“ ' : ''}
+                            {selected ? 'ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ ' : ''}
                             {category.name}
                           </button>
                         );
@@ -802,11 +803,19 @@ export default function ProfilePage() {
         </form>
 
         {identityId ? (
-          <IdentityMediaManager
+          <>
+  <IdentityMediaManager
             key={identityId}
             identityId={identityId}
             disabled={saving}
           />
+
+  {identityId && (
+    <ExternalPlatformManager
+      identityId={identityId}
+    />
+  )}
+</>
         ) : (
           <p style={styles.helper}>
             Save your professional profile before uploading images.
