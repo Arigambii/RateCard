@@ -1,0 +1,306 @@
+.panel {
+  background: white;
+  border: 1px solid #d3d8d0;
+  border-radius: 16px;
+  padding: 22px;
+  margin: 20px 0;
+  color: #18241e;
+}
+
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 16px 50px;
+  color: #18241e;
+}
+
+.title {
+  font-size: clamp(28px, 5vw, 42px);
+  font-weight: 600;
+  letter-spacing: -1.2px;
+  color: #183e2e;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  text-align: center;
+  gap: 10px;
+  padding: 12px 0 22px;
+}
+
+.stats strong {
+  display: block;
+  font-size: 25px;
+  color: #183e2e;
+  font-weight: 600;
+}
+
+.stats span {
+  font-size: 12px;
+  color: #526258;
+}
+
+.actions,
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: center;
+}
+
+.tabs {
+  margin: 24px 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #d3d8d0;
+}
+
+.primary,
+.secondary,
+.danger {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 42px;
+  border-radius: 10px;
+  padding: 11px 18px;
+  cursor: pointer;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.primary {
+  color: white;
+  background: #183e2e;
+  border: 1px solid #183e2e;
+}
+
+.secondary {
+  color: #183e2e;
+  background: white;
+  border: 1px solid #d3d8d0;
+}
+
+.danger {
+  color: #a63232;
+  background: #fffafa;
+  border: 1px solid #ead5d5;
+}
+
+.primary:disabled,
+.secondary:disabled,
+.danger:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  background: white;
+  border: 1px solid #d3d8d0;
+  padding: 18px;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+
+.avatar {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  color: #183e2e;
+  background: #edf2ed;
+}
+
+.personInfo {
+  flex: 1;
+  min-width: 150px;
+  overflow-wrap: anywhere;
+}
+
+.personInfo strong {
+  color: #183e2e;
+  font-size: 16px;
+}
+
+.meta {
+  font-size: 13px;
+  color: #526258;
+  line-height: 1.7;
+  margin: 5px 0;
+}
+
+.link {
+  color: #183e2e;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.notice {
+  padding: 18px;
+  background: #edf2ed;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #183e2e;
+  line-height: 1.7;
+  margin: 16px 0;
+}
+
+.error {
+  background: #fef2f2;
+  color: #a63232;
+  padding: 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  margin: 14px 0;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 24px;
+}
+
+.panel :focus-visible,
+.page :focus-visible {
+  outline: 2px solid #438367;
+  outline-offset: 3px;
+}
+
+
+.relationshipHeader {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 18px 0;
+  padding: 12px 0 18px;
+  border-bottom: 1px solid #d3d8d0;
+  color: #18241e;
+  text-align: center;
+}
+
+.relationshipHeader .stats {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 8px 0 18px;
+}
+
+.relationshipHeader .stats strong {
+  font-size: 23px;
+  line-height: 1.4;
+}
+
+.relationshipHeader .actions {
+  justify-content: center;
+}
+
+.relationshipHeader .actions .primary,
+.relationshipHeader .actions .secondary {
+  min-width: 110px;
+}
+
+.relationshipHeader .actions .danger {
+  background: transparent;
+  border-color: transparent;
+  font-size: 12px;
+  padding: 10px;
+}
+
+.relationshipHeader :focus-visible {
+  outline: 2px solid #438367;
+  outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .relationshipHeader .stats strong {
+    font-size: 20px;
+  }
+
+  .relationshipHeader .stats span {
+    font-size: 11px;
+  }
+}
+
+
+/* Continuous social relationship surfaces. */
+
+.panel {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 14px 0;
+  margin: 10px 0;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.page {
+  max-width: 780px;
+  padding: 22px 24px 50px;
+}
+
+.title {
+  font-size: 30px;
+  letter-spacing: -.7px;
+}
+
+.person {
+  border: 0;
+  border-bottom: 1px solid #edf0ed;
+  border-radius: 0;
+  padding: 16px 0;
+  margin: 0;
+}
+
+.primary,
+.secondary,
+.danger {
+  border-radius: 22px;
+  min-height: 38px;
+  padding: 9px 16px;
+  font-size: 12px;
+}
+
+.tabs {
+  gap: 6px;
+  margin: 18px 0 8px;
+}
+
+.relationshipHeader {
+  margin: 14px 0 8px;
+  padding: 8px 0 12px;
+  border: 0;
+}
+
+.relationshipHeader .stats {
+  padding-bottom: 12px;
+}
+
+.relationshipHeader .stats strong {
+  font-size: 20px;
+}
+
+.relationshipHeader .stats span {
+  font-size: 12px;
+}
+
+.relationshipHeader .actions {
+  gap: 8px;
+}
+
+.notice {
+  padding: 12px;
+  border-radius: 8px;
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: 18px 16px 40px;
+  }
+}

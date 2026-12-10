@@ -14,6 +14,8 @@ export default function PublicProfileBackButton() {
 
     const allowedRoutes: Record<string, string> = {
       dashboard: '/dashboard',
+      discover: '/discover',
+      network: '/network',
       profile: '/profile',
       portfolio: '/portfolio',
     };
