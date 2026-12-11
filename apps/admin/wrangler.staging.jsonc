@@ -8,6 +8,12 @@
                             ],
     "workers_dev":  true,
     "preview_urls":  false,
+    "routes": [
+        {
+            "pattern": "admin-staging.ratecard.co.za",
+            "custom_domain": true
+        }
+    ],
     "assets":  {
                    "directory":  ".open-next/assets",
                    "binding":  "ASSETS",
@@ -21,7 +27,7 @@
                  "RATECARD_MONITORING_API_URL":  "https://ratecard-api-staging.ratecard.workers.dev/api/v1/health",
                  "RATECARD_MONITORING_WEB_URL":  "https://ratecard-web-staging.ratecard.workers.dev",
                  "RATECARD_MONITORING_TIMEOUT_MS":  "5000",
-                 "RATECARD_ACCESS_HOSTNAME":  "ratecard-admin-staging.ratecard.workers.dev",
+                 "RATECARD_ACCESS_HOSTNAME":  "admin-staging.ratecard.co.za",
                  "RATECARD_ACCESS_ALLOWED_EMAILS":  "burnettgededger@gmail.com",
                  "RATECARD_ACCESS_AUDIENCE":  "3a06e1811bc338644e2fa1a8f4790034375482e9b4df1871ff9d65c288b6952b",
                  "RATECARD_ACCESS_ISSUER":  "https://lively-flower-4f5e.cloudflareaccess.com"
