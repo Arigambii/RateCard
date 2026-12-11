@@ -8,6 +8,12 @@
                             ],
     "workers_dev":  true,
     "preview_urls":  false,
+    "routes": [
+        {
+            "pattern": "admin.ratecard.co.za",
+            "custom_domain": true
+        }
+    ],
     "assets":  {
                    "directory":  ".open-next/assets",
                    "binding":  "ASSETS",
@@ -18,10 +24,10 @@
     "vars":  {
                  "NEXT_PUBLIC_SUPABASE_URL":  "https://ldquodyfwoqykxpegfpc.supabase.co",
                  "RATECARD_MONITORING_ENVIRONMENT":  "production",
-                 "RATECARD_MONITORING_API_URL":  "https://ratecard-api.ratecard.workers.dev/api/v1/health",
-                 "RATECARD_MONITORING_WEB_URL":  "https://ratecard-web.ratecard.workers.dev",
+                 "RATECARD_MONITORING_API_URL":  "https://api.ratecard.co.za/api/v1/health",
+                 "RATECARD_MONITORING_WEB_URL":  "https://ratecard.co.za",
                  "RATECARD_MONITORING_TIMEOUT_MS":  "5000",
-                 "RATECARD_ACCESS_HOSTNAME":  "ratecard-admin-production.ratecard.workers.dev",
+                 "RATECARD_ACCESS_HOSTNAME":  "admin.ratecard.co.za",
                  "RATECARD_ACCESS_ALLOWED_EMAILS":  "burnettgededger@gmail.com",
                  "RATECARD_ACCESS_AUDIENCE":  "8e84b511dcc1f5bfc8125b757f83bc43a42591dc823ea92781dbf09d52e249de",
                  "RATECARD_ACCESS_ISSUER":  "https://lively-flower-4f5e.cloudflareaccess.com"

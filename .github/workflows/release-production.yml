@@ -210,7 +210,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const base =
-            'https://ratecard-admin-production.ratecard.workers.dev';
+            'https://admin.ratecard.co.za';
 
           const issuer =
             'https://lively-flower-4f5e.cloudflareaccess.com';

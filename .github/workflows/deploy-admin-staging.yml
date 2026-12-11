@@ -169,7 +169,7 @@ jobs:
 
           if (
             config.vars.RATECARD_ACCESS_HOSTNAME !==
-            'ratecard-admin-staging.ratecard.workers.dev'
+            'admin-staging.ratecard.co.za'
           ) {
             throw new Error('Unexpected Access hostname');
           }
@@ -185,7 +185,13 @@ jobs:
             throw new Error('Preview URLs must remain disabled');
           }
 
-          if (config.routes || config.route) {
+          if (
+            config.route ||
+            !Array.isArray(config.routes) ||
+            config.routes.length !== 1 ||
+            config.routes[0].pattern !== 'admin-staging.ratecard.co.za' ||
+            config.routes[0].custom_domain !== true
+          ) {
             throw new Error('Unexpected Worker routes');
           }
 
@@ -205,7 +211,7 @@ jobs:
 
           node --input-type=module <<'NODE'
           const base =
-            'https://ratecard-admin-staging.ratecard.workers.dev';
+            'https://admin-staging.ratecard.co.za';
 
           const expectedIssuer =
             'https://lively-flower-4f5e.cloudflareaccess.com';
@@ -310,7 +316,7 @@ jobs:
 
           node --input-type=module <<'NODE'
           const base =
-            'https://ratecard-admin-staging.ratecard.workers.dev';
+            'https://admin-staging.ratecard.co.za';
 
           const expectedIssuer =
             'https://lively-flower-4f5e.cloudflareaccess.com';

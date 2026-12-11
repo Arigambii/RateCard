@@ -17,8 +17,8 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: "https://ldquodyfwoqykxpegfpc.supabase.co"
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_ci_placeholder"
       RATECARD_MONITORING_ENVIRONMENT: "production"
-      RATECARD_MONITORING_API_URL: "https://ratecard-api.ratecard.workers.dev/api/v1/health"
-      RATECARD_MONITORING_WEB_URL: "https://ratecard-web.ratecard.workers.dev"
+      RATECARD_MONITORING_API_URL: "https://api.ratecard.co.za/api/v1/health"
+      RATECARD_MONITORING_WEB_URL: "https://ratecard.co.za"
       RATECARD_MONITORING_TIMEOUT_MS: "5000"
 
     steps:
@@ -68,8 +68,8 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       RATECARD_MONITORING_ENVIRONMENT: "production"
-      RATECARD_MONITORING_API_URL: "https://ratecard-api.ratecard.workers.dev/api/v1/health"
-      RATECARD_MONITORING_WEB_URL: "https://ratecard-web.ratecard.workers.dev"
+      RATECARD_MONITORING_API_URL: "https://api.ratecard.co.za/api/v1/health"
+      RATECARD_MONITORING_WEB_URL: "https://ratecard.co.za"
       RATECARD_MONITORING_TIMEOUT_MS: "5000"
 
     steps:
@@ -150,7 +150,7 @@ jobs:
           }
           if (
             config.vars.RATECARD_ACCESS_HOSTNAME !==
-            'ratecard-admin-production.ratecard.workers.dev'
+            'admin.ratecard.co.za'
           ) {
             throw new Error('Unexpected Access hostname');
           }
@@ -166,7 +166,13 @@ jobs:
             throw new Error('Preview URLs must remain disabled');
           }
 
-          if (config.routes || config.route) {
+          if (
+            config.route ||
+            !Array.isArray(config.routes) ||
+            config.routes.length !== 1 ||
+            config.routes[0].pattern !== 'admin.ratecard.co.za' ||
+            config.routes[0].custom_domain !== true
+          ) {
             throw new Error('Unexpected Worker routes');
           }
 
@@ -177,9 +183,9 @@ jobs:
           if (
             config.vars.RATECARD_MONITORING_ENVIRONMENT !== 'production' ||
             config.vars.RATECARD_MONITORING_API_URL !==
-              'https://ratecard-api.ratecard.workers.dev/api/v1/health' ||
+              'https://api.ratecard.co.za/api/v1/health' ||
             config.vars.RATECARD_MONITORING_WEB_URL !==
-              'https://ratecard-web.ratecard.workers.dev'
+              'https://ratecard.co.za'
           ) {
             throw new Error('Incorrect production monitoring configuration');
           }
@@ -195,7 +201,7 @@ jobs:
 
           node --input-type=module <<'NODE'
           const base =
-            'https://ratecard-admin-production.ratecard.workers.dev';
+            'https://admin.ratecard.co.za';
 
           const expectedIssuer =
             'https://lively-flower-4f5e.cloudflareaccess.com';
@@ -302,7 +308,7 @@ jobs:
 
           node --input-type=module <<'NODE'
           const base =
-            'https://ratecard-admin-production.ratecard.workers.dev';
+            'https://admin.ratecard.co.za';
 
           const expectedIssuer =
             'https://lively-flower-4f5e.cloudflareaccess.com';
