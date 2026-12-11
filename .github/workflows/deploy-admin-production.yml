@@ -107,8 +107,8 @@ jobs:
             throw new Error('Unexpected Worker name');
           }
 
-          if (config.workers_dev !== true) {
-            throw new Error('Protected Worker endpoint must be enabled');
+          if (config.workers_dev !== false) {
+            throw new Error('Legacy workers.dev endpoint must remain disabled');
           }
 
           if (config.main !== 'protected-worker.mjs') {
