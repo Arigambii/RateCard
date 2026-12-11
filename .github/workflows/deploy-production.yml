@@ -52,7 +52,7 @@ jobs:
           test "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" != "sb_publishable_ci_placeholder"
 
           case "$NEXT_PUBLIC_API_URL" in
-            https://ratecard-api.ratecard.workers.dev|https://ratecard-api.ratecard.workers.dev/|https://ratecard-api.ratecard.workers.dev/api/v1|https://ratecard-api.ratecard.workers.dev/api/v1/)
+            https://ratecard-api.ratecard.workers.dev|https://ratecard-api.ratecard.workers.dev/|https://ratecard-api.ratecard.workers.dev/api/v1|https://ratecard-api.ratecard.workers.dev/api/v1/|https://api.ratecard.co.za|https://api.ratecard.co.za/|https://api.ratecard.co.za/api/v1|https://api.ratecard.co.za/api/v1/)
               ;;
             *)
               echo "Invalid production API endpoint"
@@ -98,11 +98,47 @@ jobs:
             https://ratecard-web.ratecard.workers.dev \
             --output /dev/null
 
+      - name: Verify production custom API
+        if: inputs.deploy_api
+        run: |
+          set -euo pipefail
+
+          curl --fail --silent --show-error \
+            --retry 20 --retry-all-errors --retry-delay 10 --max-time 15 \
+            https://api.ratecard.co.za/api/v1/health \
+            | jq -e '.status == "ok"'
+
+          for endpoint in \
+            https://api.ratecard.co.za \
+            https://ratecard-api.ratecard.workers.dev
+          do
+            headers=$(curl --fail --silent --show-error \
+              -D - -o /dev/null \
+              -H "Origin: https://ratecard.co.za" \
+              "$endpoint/api/v1/health")
+
+            printf '%s\n' "$headers" | tr -d '\r' | \
+              grep -iFx 'access-control-allow-origin: https://ratecard.co.za'
+          done
+
+      - name: Verify production custom website
+        if: inputs.deploy_web
+        run: |
+          set -euo pipefail
+
+          curl --fail --silent --show-error \
+            --location --retry 20 --retry-all-errors --retry-delay 10 --max-time 15 \
+            https://ratecard.co.za \
+            --output /dev/null
+
+
       - name: Deployment summary
         run: |
           {
             echo "## RateCard Production Deployment"
             echo "- API: https://ratecard-api.ratecard.workers.dev"
             echo "- Web: https://ratecard-web.ratecard.workers.dev"
+            echo "- Custom Web: https://ratecard.co.za"
+            echo "- Custom API: https://api.ratecard.co.za"
             echo "- Deployment completed successfully."
           } >> "$GITHUB_STEP_SUMMARY"

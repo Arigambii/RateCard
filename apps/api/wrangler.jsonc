@@ -1,4 +1,4 @@
-﻿{
+{
     "name":  "ratecard-api",
     "main":  "src/worker.mjs",
     "compatibility_date":  "2026-12-02",
@@ -8,6 +8,12 @@
                             ],
     "workers_dev":  true,
     "vars":  {
-                 "ALLOWED_ORIGINS":  "https://ratecard-web.ratecard.workers.dev"
-             }
+                 "ALLOWED_ORIGINS":  "https://ratecard-web.ratecard.workers.dev,https://ratecard.co.za"
+             },
+    "routes":  [
+                   {
+                       "custom_domain":  true,
+                       "pattern":  "api.ratecard.co.za"
+                   }
+               ]
 }

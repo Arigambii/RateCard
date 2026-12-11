@@ -1,4 +1,4 @@
-﻿name: Deploy RateCard Staging
+name: Deploy RateCard Staging
 
 on:
   push:
@@ -45,7 +45,14 @@ jobs:
           NEXT_PUBLIC_API_URL: ${{ secrets.STAGING_API_URL }}
         run: |
           test "$NEXT_PUBLIC_SUPABASE_URL" = "https://ebgfkwabomcrlsedgyyp.supabase.co"
-          test "$NEXT_PUBLIC_API_URL" = "https://ratecard-api-staging.ratecard.workers.dev"
+          case "$NEXT_PUBLIC_API_URL" in
+            https://ratecard-api-staging.ratecard.workers.dev|https://api-staging.ratecard.co.za)
+              ;;
+            *)
+              echo "Invalid staging API endpoint"
+              exit 1
+              ;;
+          esac
           test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
           pnpm --filter @platform/web exec opennextjs-cloudflare build --config=wrangler.staging.jsonc
 
@@ -76,10 +83,40 @@ jobs:
             https://ratecard-web-staging.ratecard.workers.dev \
             --output /dev/null
 
+      - name: Verify staging custom domains
+        run: |
+          set -euo pipefail
+
+          curl --fail --silent --show-error \
+            --retry 20 --retry-all-errors --retry-delay 10 --max-time 15 \
+            https://api-staging.ratecard.co.za/api/v1/health \
+            | jq -e '.status == "ok"'
+
+          curl --fail --silent --show-error \
+            --location --retry 20 --retry-all-errors --retry-delay 10 --max-time 15 \
+            https://staging.ratecard.co.za \
+            --output /dev/null
+
+          for endpoint in \
+            https://api-staging.ratecard.co.za \
+            https://ratecard-api-staging.ratecard.workers.dev
+          do
+            headers=$(curl --fail --silent --show-error \
+              -D - -o /dev/null \
+              -H "Origin: https://staging.ratecard.co.za" \
+              "$endpoint/api/v1/health")
+
+            printf '%s\n' "$headers" | tr -d '\r' | \
+              grep -iFx 'access-control-allow-origin: https://staging.ratecard.co.za'
+          done
+
+
       - name: Deployment summary
         run: |
           echo "## RateCard Staging Deployment" >> "$GITHUB_STEP_SUMMARY"
           echo "- Web: https://ratecard-web-staging.ratecard.workers.dev" >> "$GITHUB_STEP_SUMMARY"
           echo "- API: https://ratecard-api-staging.ratecard.workers.dev" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Custom Web: https://staging.ratecard.co.za" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Custom API: https://api-staging.ratecard.co.za" >> "$GITHUB_STEP_SUMMARY"
           echo "- Staging deployment successful." >> "$GITHUB_STEP_SUMMARY"
 

@@ -188,6 +188,24 @@ jobs:
             https://ratecard-web.ratecard.workers.dev \
             --output /dev/null
 
+      - name: Verify production custom domains
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          curl --fail --silent --show-error \
+            --retry 5 --retry-all-errors --max-time 15 \
+            https://api.ratecard.co.za/api/v1/health \
+            | jq -e '.status == "ok"'
+
+          curl --fail --silent --show-error \
+            --retry 5 --retry-all-errors --max-time 15 \
+            https://ratecard.co.za \
+            --output /dev/null
+
+          echo "Production custom domains verified."
+
+
       - name: Verify administration perimeter
         run: |
           node --input-type=module <<'NODE'
