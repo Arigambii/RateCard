@@ -1,5 +1,10 @@
 import { supabase } from './supabase';
 
+import {
+  sessionMutation,
+  type MutationSession,
+} from './sessionMutation';
+
 import type { ComponentProps } from 'react';
 import type VerificationBadge from '../components/VerificationBadge';
 
@@ -64,10 +69,12 @@ export function getEngagement(postId: string) {
 }
 
 export function setReaction(
+  session: MutationSession,
   postId: string,
   reaction: Reaction | null
 ) {
-  return rpc(
+  return sessionMutation(
+    session,
     'set_studio_reaction',
     {
       p_post_id: postId,
@@ -77,10 +84,12 @@ export function setReaction(
 }
 
 export function setBookmark(
+  session: MutationSession,
   postId: string,
   saved: boolean
 ) {
-  return rpc(
+  return sessionMutation(
+    session,
     'set_studio_bookmark',
     {
       p_post_id: postId,
@@ -112,6 +121,7 @@ export async function getComments(
 }
 
 export function addComment(
+  session: MutationSession,
   postId: string,
   body: string,
   parentId: string | null = null
@@ -127,7 +137,8 @@ export function addComment(
     );
   }
 
-  return rpc(
+  return sessionMutation(
+    session,
     'add_studio_comment',
     {
       p_post_id: postId,
@@ -137,9 +148,57 @@ export function addComment(
   );
 }
 
-export function removeComment(commentId: string) {
-  return rpc(
+export function removeComment(
+  session: MutationSession,
+  commentId: string,
+) {
+  return sessionMutation(
+    session,
     'remove_studio_comment',
     { p_comment_id: commentId }
   );
+}
+
+export type StudioReplyTarget = {
+  comment_id: string;
+  display_name: string;
+};
+
+export async function revalidateStudioReplyTarget(
+  session: MutationSession,
+  postId: string,
+  commentId: string,
+): Promise<StudioReplyTarget | null> {
+  if (!postId.trim() || !commentId.trim()) {
+    throw new Error('Invalid reply target.');
+  }
+
+  const result = await sessionMutation<unknown>(
+    session,
+    'revalidate_studio_reply_target',
+    {
+      p_post_id: postId,
+      p_comment_id: commentId,
+    },
+  );
+
+  if (result === null) {
+    return null;
+  }
+
+  if (
+    typeof result !== 'object' ||
+    Array.isArray(result) ||
+    !('comment_id' in result) ||
+    result.comment_id !== commentId ||
+    !('display_name' in result) ||
+    typeof result.display_name !== 'string'
+  ) {
+    throw new Error('Invalid reply-target response.');
+  }
+
+  return {
+    comment_id: result.comment_id,
+    display_name: result.display_name,
+  };
 }

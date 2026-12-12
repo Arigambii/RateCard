@@ -1,4 +1,6 @@
 import { supabase } from "./supabase";
+import { resolveMediaUrl } from "./mediaResolver";
+import { sameSession } from "./sessionLifecycle";
 
 export const AVATAR_REFRESH_INTERVAL = 240000;
 
@@ -6,6 +8,29 @@ export async function loadProfileAvatar(
   identityId: string,
 ): Promise<string | null> {
   try {
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
+    if (sessionError || !session) {
+      return null;
+    }
+
+    const expectedSession = {
+      user: { id: session.user.id },
+      access_token: session.access_token,
+    };
+
+    async function sessionIsCurrent() {
+      const {
+        data: { session: latest },
+        error,
+      } = await supabase.auth.getSession();
+
+      return !error && sameSession(expectedSession, latest);
+    }
+
     const { data, error } = await supabase
       .from("identity_media")
       .select("storage_path")
@@ -26,16 +51,20 @@ export async function loadProfileAvatar(
       return null;
     }
 
-    const { data: signed, error: signedError } =
-      await supabase.storage
-        .from("identity-media")
-        .createSignedUrl(data.storage_path, 300);
-
-    if (signedError || !signed?.signedUrl) {
+    if (!(await sessionIsCurrent())) {
       return null;
     }
 
-    return signed.signedUrl;
+    const signedUrl = await resolveMediaUrl(
+      "identity-media",
+      data.storage_path,
+    );
+
+    if (!(await sessionIsCurrent())) {
+      return null;
+    }
+
+    return signedUrl;
   } catch {
     return null;
   }

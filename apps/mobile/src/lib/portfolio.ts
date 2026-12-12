@@ -1,4 +1,10 @@
-﻿import { supabase } from './supabase';
+import { supabase } from './supabase';
+import {
+  captureSessionScope,
+  assertSessionScope,
+  createScopedSupabase,
+  type SessionScope,
+} from './sessionScope';
 
 export type ProjectStatus =
   | 'draft'
@@ -67,24 +73,45 @@ export function getErrorMessage(error: unknown): string {
   return String(error);
 }
 
-export async function loadPortfolio() {
+export async function loadPortfolio(
+  expectedScope?: SessionScope
+) {
+  const scope = expectedScope
+    ? Object.freeze({
+        userId: expectedScope.userId,
+        accessToken: expectedScope.accessToken,
+      })
+    : await captureSessionScope();
+
+  await assertSessionScope(scope);
+
+  const client = createScopedSupabase(scope);
+
   const {
     data: { user },
     error: authError,
-  } = await supabase.auth.getUser();
+  } = await supabase.auth.getUser(scope.accessToken);
 
-  if (authError || !user) {
+  await assertSessionScope(scope);
+
+  if (
+    authError ||
+    !user ||
+    user.id !== scope.userId
+  ) {
     throw new Error('Please sign in again.');
   }
 
   const {
     data: account,
     error: accountError,
-  } = await supabase
+  } = await client
     .from('users')
     .select('id, status')
-    .eq('auth_subject', user.id)
+    .eq('auth_subject', scope.userId)
     .single();
+
+  await assertSessionScope(scope);
 
   if (accountError || !account) {
     throw new Error('Unable to retrieve your account.');
@@ -97,11 +124,13 @@ export async function loadPortfolio() {
   const {
     data: profile,
     error: profileError,
-  } = await supabase
+  } = await client
     .from('individual_profiles')
     .select('identity_id')
     .eq('user_id', account.id)
     .maybeSingle();
+
+  await assertSessionScope(scope);
 
   if (profileError) throw profileError;
 
@@ -115,18 +144,24 @@ export async function loadPortfolio() {
   const {
     data: identity,
     error: identityError,
-  } = await supabase
+  } = await client
     .from('identities')
     .select('id, handle, display_name, status, audience')
     .eq('id', profile.identity_id)
     .single();
 
+  await assertSessionScope(scope);
+
   if (identityError) throw identityError;
+
+  if (!identity || identity.id !== profile.identity_id) {
+    throw new Error('Unable to verify your portfolio identity.');
+  }
 
   const {
     data: projects,
     error: projectError,
-  } = await supabase
+  } = await client
     .from('portfolio_projects')
     .select('*')
     .eq('identity_id', profile.identity_id)
@@ -134,11 +169,23 @@ export async function loadPortfolio() {
     .order('sort_order', { ascending: true })
     .order('created_at', { ascending: false });
 
+  await assertSessionScope(scope);
+
   if (projectError) throw projectError;
+
+  const records = (projects ?? []) as Project[];
+
+  if (
+    records.some(
+      project => project.identity_id !== identity.id
+    )
+  ) {
+    throw new Error('Invalid portfolio project response.');
+  }
 
   return {
     identity: identity as PortfolioIdentity,
-    projects: (projects ?? []) as Project[],
+    projects: records,
   };
 }
 
@@ -237,11 +284,47 @@ export function validateProject(
   return null;
 }
 
+async function resolveProjectMutationScope(
+  expectedScope?: SessionScope
+): Promise<SessionScope> {
+  const scope = expectedScope
+    ? Object.freeze({
+        userId: expectedScope.userId,
+        accessToken: expectedScope.accessToken,
+      })
+    : await captureSessionScope();
+
+  await assertSessionScope(scope);
+
+  return scope;
+}
+
+async function executeProjectMutation(
+  scope: SessionScope,
+  client: ReturnType<typeof createScopedSupabase>,
+  name: string,
+  args: Record<string, unknown>
+) {
+  await assertSessionScope(scope);
+
+  const result = await client.rpc(name, args);
+
+  await assertSessionScope(scope);
+
+  return result;
+}
+
 export async function changeProjectStatus(
   project: Project,
-  status: ProjectStatus
+  status: ProjectStatus,
+  expectedScope?: SessionScope
 ): Promise<number> {
-  const { data, error } = await supabase.rpc(
+  const scope = await resolveProjectMutationScope(expectedScope);
+  const client = createScopedSupabase(scope);
+
+  const { data, error } = await executeProjectMutation(
+    scope,
+    client,
     'set_portfolio_project_status',
     {
       p_project_id: project.id,
@@ -265,7 +348,8 @@ export class PartialProjectSaveError extends Error {
 export async function saveProject(
   identityId: string,
   form: ProjectForm,
-  existingProject?: Project | null
+  existingProject?: Project | null,
+  expectedScope?: SessionScope
 ): Promise<string> {
   const validation = validateProject(form);
 
@@ -273,10 +357,33 @@ export async function saveProject(
     throw new Error(validation);
   }
 
+  const scope = await resolveProjectMutationScope(expectedScope);
+  const client = createScopedSupabase(scope);
+
   let projectId = existingProject?.id;
+  let mutationDispatched = false;
   let version = existingProject?.version ?? 1;
   let currentStatus = existingProject?.status ?? 'draft';
   let changesSaved = false;
+
+  async function mutate(
+    name: string,
+    args: Record<string, unknown>
+  ) {
+    await assertSessionScope(scope);
+
+    mutationDispatched = true;
+
+    const result = await client.rpc(name, args);
+
+    if (!result.error) {
+      changesSaved = true;
+    }
+
+    await assertSessionScope(scope);
+
+    return result;
+  }
 
   const details = {
     p_title: form.title.trim(),
@@ -289,7 +396,7 @@ export async function saveProject(
 
   try {
     if (!projectId) {
-      const { data, error } = await supabase.rpc(
+      const { data, error } = await mutate(
         'create_portfolio_project',
         {
           p_identity_id: identityId,
@@ -315,7 +422,7 @@ export async function saveProject(
       currentStatus === 'published' &&
       form.status !== 'published'
     ) {
-      const { data, error } = await supabase.rpc(
+      const { data, error } = await mutate(
         'set_portfolio_project_status',
         {
           p_project_id: projectId,
@@ -334,7 +441,7 @@ export async function saveProject(
     const {
       data: updatedVersion,
       error: updateError,
-    } = await supabase.rpc(
+    } = await mutate(
       'update_portfolio_project',
       {
         p_project_id: projectId,
@@ -353,7 +460,7 @@ export async function saveProject(
     // Publish only after all project details are saved.
 
     if (form.status !== currentStatus) {
-      const { error } = await supabase.rpc(
+      const { error } = await mutate(
         'set_portfolio_project_status',
         {
           p_project_id: projectId,
@@ -365,6 +472,8 @@ export async function saveProject(
       if (error) throw error;
     }
 
+    await assertSessionScope(scope);
+
     return projectId;
 
   } catch (error) {
@@ -375,20 +484,35 @@ export async function saveProject(
       );
     }
 
+    if (mutationDispatched) {
+      throw new PartialProjectSaveError(
+        getErrorMessage(error) +
+        ' The save outcome could not be confirmed. Reload the portfolio before retrying.'
+      );
+    }
+
     throw error;
   }
 }
 
 export async function deleteProject(
-  project: Project
+  project: Project,
+  expectedScope?: SessionScope
 ): Promise<void> {
-  const { count, error: mediaError } = await supabase
+  const scope = await resolveProjectMutationScope(expectedScope);
+  const client = createScopedSupabase(scope);
+
+  await assertSessionScope(scope);
+
+  const { count, error: mediaError } = await client
     .from('portfolio_media')
     .select('id', {
       count: 'exact',
       head: true,
     })
     .eq('project_id', project.id);
+
+  await assertSessionScope(scope);
 
   if (mediaError) throw mediaError;
 
@@ -398,13 +522,25 @@ export async function deleteProject(
     );
   }
 
-  const { error } = await supabase.rpc(
-    'delete_portfolio_project',
-    {
-      p_project_id: project.id,
-      p_expected_version: project.version,
-    }
-  );
+  await assertSessionScope(scope);
 
-  if (error) throw error;
+  try {
+    const { error } = await executeProjectMutation(
+      scope,
+      client,
+      'delete_portfolio_project',
+      {
+        p_project_id: project.id,
+        p_expected_version: project.version,
+      }
+    );
+
+    if (error) throw error;
+
+  } catch (error) {
+    throw new Error(
+      getErrorMessage(error) +
+      ' Refresh the portfolio to verify the deletion outcome before retrying.'
+    );
+  }
 }

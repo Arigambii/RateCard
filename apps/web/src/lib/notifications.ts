@@ -1,4 +1,33 @@
 import { supabase } from './supabase';
+import { resolveMediaUrls } from './mediaResolver';
+import { assertMutationSession } from './sessionMutation';
+
+async function captureAvatarSession() {
+  const { data: { session }, error } =
+    await supabase.auth.getSession();
+
+  if (error || !session) {
+    throw new Error('Please sign in again.');
+  }
+
+  return {
+    user: { id: session.user.id },
+    access_token: session.access_token,
+  };
+}
+
+function validAvatarPath(item: {
+  identity_id: string;
+  avatar_path?: string | null;
+}): string | null {
+  const path = item.avatar_path;
+
+  return typeof path === 'string' &&
+    path.startsWith(`${item.identity_id}/avatar/`)
+    ? path
+    : null;
+}
+
 
 import type { ComponentProps } from 'react';
 import type VerificationBadge from '../components/VerificationBadge';
@@ -82,6 +111,8 @@ export async function getNotifications(
   offset = 0
 ): Promise<ActivityNotification[]> {
 
+  const session = await captureAvatarSession();
+
   const data = await rpc<ActivityNotification[]>(
     'get_my_notifications',
     {
@@ -95,55 +126,31 @@ export async function getNotifications(
     throw new Error('Invalid notification response.');
   }
 
-  const cache =
-    new Map<string, Promise<string | null>>();
+  await assertMutationSession(session);
 
-  function signAvatar(
-    item: ActivityNotification
-  ) {
-    const path = item.actor.avatar_path;
+  const paths = data
+    .map((item) => validAvatarPath(item.actor))
+    .filter((path): path is string => path !== null);
 
-    if (
-      !path ||
-      !path.startsWith(
-        `${item.actor.identity_id}/avatar/`
-      )
-    ) {
-      return Promise.resolve(null);
-    }
+  const urls = await resolveMediaUrls(
+    'identity-media',
+    paths,
+  );
 
-    const existing = cache.get(path);
+  await assertMutationSession(session);
 
-    if (existing) return existing;
+  return data.map((item) => {
+    const path = validAvatarPath(item.actor);
 
-    const request = (async () => {
-      const { data, error } =
-        await supabase.storage
-          .from('identity-media')
-          .createSignedUrl(path, 300);
-
-      return error
-        ? null
-        : data?.signedUrl ?? null;
-    })();
-
-    cache.set(path, request);
-
-    return request;
-  }
-
-  return Promise.all(
-    data.map(async (item) => ({
+    return {
       ...item,
-
       actor: {
         ...item.actor,
-        avatarUrl: await signAvatar(item),
+        avatarUrl: path ? urls.get(path) ?? null : null,
       },
-    }))
-  );
+    };
+  });
 }
-
 export async function markRead(id: string) {
   return rpc<boolean>(
     'mark_notification_read',

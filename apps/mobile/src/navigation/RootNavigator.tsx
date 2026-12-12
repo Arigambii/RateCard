@@ -74,6 +74,8 @@ export default function RootNavigator() {
     checkingEligibility,
     previouslyVerifiedActive,
     eligible,
+    applicationActive,
+    workspaceInteractive,
   } = useAuth();
 
   if (initialising) {
@@ -93,6 +95,16 @@ export default function RootNavigator() {
 
   const keepWorkspace =
     eligible || backgroundVerification;
+
+  const applicationInactive =
+    !applicationActive;
+
+  const workspaceConcealed =
+    Boolean(
+      session &&
+      keepWorkspace &&
+      !workspaceInteractive
+    );
 
   // New sessions must complete eligibility verification
   // before the authenticated workspace is mounted.
@@ -121,15 +133,15 @@ export default function RootNavigator() {
       <View
         style={styles.root}
         pointerEvents={
-          backgroundVerification
+          workspaceConcealed
             ? 'none'
             : 'auto'
         }
         accessibilityElementsHidden={
-          backgroundVerification
+          workspaceConcealed
         }
         importantForAccessibility={
-          backgroundVerification
+          workspaceConcealed
             ? 'no-hide-descendants'
             : 'auto'
         }
@@ -161,22 +173,24 @@ export default function RootNavigator() {
         </NavigationContainer>
       </View>
 
-      {backgroundVerification && (
+      {workspaceConcealed && (
         <View
           style={styles.verificationOverlay}
           accessibilityViewIsModal
           onStartShouldSetResponder={() => true}
         >
-          <View style={styles.verificationCard}>
-            <ActivityIndicator
-              size="small"
-              color="#183e2e"
-            />
+          {!applicationInactive && (
+            <View style={styles.verificationCard}>
+              <ActivityIndicator
+                size="small"
+                color="#183e2e"
+              />
 
-            <Text style={styles.verificationText}>
-              Verifying your account...
-            </Text>
-          </View>
+              <Text style={styles.verificationText}>
+                Verifying your account...
+              </Text>
+            </View>
+          )}
         </View>
       )}
     </View>

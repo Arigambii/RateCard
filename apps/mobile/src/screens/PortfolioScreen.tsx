@@ -1,3 +1,6 @@
+import { useScreenOperationGuard } from '../lib/useScreenOperationGuard';
+import type { ScreenOperation } from '../lib/screenOperationGuard';
+
 import { useCallback, useRef, useState } from 'react';
 
 import {
@@ -80,26 +83,44 @@ export default function PortfolioScreen({
   const [message, setMessage] = useState('');
   const [success, setSuccess] = useState(false);
 
+  const {
+    interactive,
+    capture,
+    isCurrent,
+    verify,
+  } = useScreenOperationGuard();
+
+  const validatedOperation = useRef<ScreenOperation | null>(null);
   const requestId = useRef(0);
   const mutationLock = useRef(false);
 
   const refresh = useCallback(async () => {
+    const operation = capture();
+
+    if (!operation) return;
+
     const id = ++requestId.current;
+    validatedOperation.current = null;
 
     setLoading(true);
     setReady(false);
 
     try {
-      const result = await loadPortfolio();
+      await verify(operation);
 
-      if (id !== requestId.current) return;
+      const result = await loadPortfolio(operation.scope);
+
+      await verify(operation);
+
+      if (id !== requestId.current || !isCurrent(operation)) return;
 
       setIdentity(result.identity);
       setProjects(result.projects);
+      validatedOperation.current = operation;
       setReady(true);
 
     } catch (error) {
-      if (id !== requestId.current) return;
+      if (id !== requestId.current || !isCurrent(operation)) return;
 
       setIdentity(null);
       setProjects([]);
@@ -107,27 +128,36 @@ export default function PortfolioScreen({
       setMessage(getErrorMessage(error));
 
     } finally {
-      if (id === requestId.current) {
+      if (id === requestId.current && isCurrent(operation)) {
         setLoading(false);
       }
     }
-  }, []);
+  }, [capture, isCurrent, verify]);
 
   useFocusEffect(
     useCallback(() => {
-      void refresh();
+      if (interactive) {
+        void refresh();
+      } else {
+        validatedOperation.current = null;
+        setReady(false);
+      }
 
       return () => {
         requestId.current++;
+        validatedOperation.current = null;
       };
-    }, [refresh])
+    }, [interactive, refresh])
   );
 
   async function updateStatus(
     project: Project,
-    status: ProjectStatus
+    status: ProjectStatus,
+    operation = validatedOperation.current
   ) {
     if (
+      !isCurrent(operation) ||
+      operation !== validatedOperation.current ||
       mutationLock.current ||
       project.status === status
     ) {
@@ -141,7 +171,12 @@ export default function PortfolioScreen({
     setSuccess(false);
 
     try {
-      await changeProjectStatus(project, status);
+      await verify(operation);
+      if (operation !== validatedOperation.current) return;
+
+      await changeProjectStatus(project, status, operation.scope);
+
+      await verify(operation);
 
       setSuccess(true);
 
@@ -154,18 +189,29 @@ export default function PortfolioScreen({
       );
 
     } catch (error) {
-      setMessage(getErrorMessage(error));
+      if (isCurrent(operation)) {
+        setMessage(getErrorMessage(error));
+      }
 
     } finally {
-      await refresh();
-
       mutationLock.current = false;
       setBusy(false);
+
+      if (capture()) {
+        await refresh();
+      }
     }
   }
 
-  async function performDelete(project: Project) {
-    if (mutationLock.current) return;
+  async function performDelete(
+    project: Project,
+    operation: ScreenOperation
+  ) {
+    if (
+      mutationLock.current ||
+      !isCurrent(operation) ||
+      operation !== validatedOperation.current
+    ) return;
 
     mutationLock.current = true;
 
@@ -174,24 +220,35 @@ export default function PortfolioScreen({
     setSuccess(false);
 
     try {
-      await deleteProject(project);
+      await verify(operation);
+      if (operation !== validatedOperation.current) return;
+
+      await deleteProject(project, operation.scope);
+
+      await verify(operation);
 
       setSuccess(true);
       setMessage('Portfolio project deleted.');
 
     } catch (error) {
-      setMessage(getErrorMessage(error));
+      if (isCurrent(operation)) {
+        setMessage(getErrorMessage(error));
+      }
 
     } finally {
-      await refresh();
-
       mutationLock.current = false;
       setBusy(false);
+
+      if (capture()) {
+        await refresh();
+      }
     }
   }
 
   function confirmDelete(project: Project) {
-    if (busy || loading) return;
+    const operation = validatedOperation.current;
+
+    if (busy || loading || !ready || !isCurrent(operation)) return;
 
     Alert.alert(
       'Delete project?',
@@ -204,13 +261,17 @@ export default function PortfolioScreen({
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => void performDelete(project),
+          onPress: () => void performDelete(project, operation),
         },
       ]
     );
   }
 
   function confirmPublish(project: Project) {
+    const operation = validatedOperation.current;
+
+    if (busy || loading || !ready || !isCurrent(operation)) return;
+
     Alert.alert(
       'Publish project?',
       'This project may become publicly visible on your professional profile.',
@@ -219,7 +280,7 @@ export default function PortfolioScreen({
         {
           text: 'Publish',
           onPress: () =>
-            void updateStatus(project, 'published'),
+            void updateStatus(project, 'published', operation),
         },
       ]
     );
@@ -257,7 +318,12 @@ export default function PortfolioScreen({
     identity?.status === 'published' &&
     identity?.audience === 'public';
 
-  const disabled = busy || loading || !ready;
+  const disabled =
+    busy ||
+    loading ||
+    !ready ||
+    !interactive ||
+    !isCurrent(validatedOperation.current);
 
   return (
     <SafeAreaView

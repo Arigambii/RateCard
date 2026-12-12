@@ -1,4 +1,33 @@
 import { supabase } from './supabase';
+import { resolveMediaUrls } from './mediaResolver';
+import { assertMutationSession } from './sessionMutation';
+
+async function captureAvatarSession() {
+  const { data: { session }, error } =
+    await supabase.auth.getSession();
+
+  if (error || !session) {
+    throw new Error('Please sign in again.');
+  }
+
+  return {
+    user: { id: session.user.id },
+    access_token: session.access_token,
+  };
+}
+
+function validAvatarPath(item: {
+  identity_id: string;
+  avatar_path?: string | null;
+}): string | null {
+  const path = item.avatar_path;
+
+  return typeof path === 'string' &&
+    path.startsWith(`${item.identity_id}/avatar/`)
+    ? path
+    : null;
+}
+
 
 import type { ComponentProps } from 'react';
 import type VerificationBadge from '../components/VerificationBadge';
@@ -87,39 +116,13 @@ export async function assertMessageSession(
   }
 }
 
-async function signParticipant(
-  participant: Participant
-): Promise<Participant> {
-
-  const path = participant.avatar_path;
-
-  if (
-    !path ||
-    !path.startsWith(
-      `${participant.identity_id}/avatar/`
-    )
-  ) {
-    return participant;
-  }
-
-  const { data, error } =
-    await supabase.storage
-      .from('identity-media')
-      .createSignedUrl(path, 300);
-
-  return {
-    ...participant,
-    avatarUrl: error
-      ? null
-      : data?.signedUrl ?? null,
-  };
-}
-
 export async function getConversations(
   view: ConversationView,
   query = '',
   offset = 0
 ) {
+
+  const session = await captureAvatarSession();
 
   const data = await rpc<Conversation[]>(
     'get_my_direct_conversations',
@@ -137,16 +140,32 @@ export async function getConversations(
     );
   }
 
-  return Promise.all(
-    data.map(async (item) => ({
+  await assertMutationSession(session);
+
+  const paths = data
+    .map((item) => validAvatarPath(item.participant))
+    .filter((path): path is string => path !== null);
+
+  const urls = await resolveMediaUrls(
+    'identity-media',
+    paths,
+  );
+
+  await assertMutationSession(session);
+
+  return data.map((item) => {
+    const path = validAvatarPath(item.participant);
+
+    return {
       ...item,
       unread_count: Number(item.unread_count),
-      participant:
-        await signParticipant(item.participant),
-    }))
-  );
+      participant: {
+        ...item.participant,
+        avatarUrl: path ? urls.get(path) ?? null : null,
+      },
+    };
+  });
 }
-
 export async function findConversation(
   participant: Participant
 ): Promise<Conversation | null> {

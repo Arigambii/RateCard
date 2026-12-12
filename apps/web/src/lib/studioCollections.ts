@@ -1,4 +1,11 @@
 import { supabase } from './supabase';
+import {
+  captureMediaSession,
+  assertMediaSession,
+  resolvePublicMediaUrls,
+} from './publicMediaResolver';
+
+import type { SessionIdentity } from './sessionLifecycle';
 
 import type { ComponentProps } from 'react';
 import type VerificationBadge from '../components/VerificationBadge';
@@ -46,8 +53,10 @@ async function rpc<T>(
 }
 
 async function enrichPost(
-  post: CollectionPost
+  post: CollectionPost,
+  session: SessionIdentity,
 ): Promise<CollectionPost> {
+  await assertMediaSession(session);
 
   const { data, error } =
     await supabase.rpc(
@@ -64,7 +73,14 @@ async function enrichPost(
       )
     : null;
 
-  if (!profile) return post;
+  await assertMediaSession(session);
+
+  if (!profile) {
+    return {
+      ...post,
+      avatarUrl: null,
+    };
+  }
 
   let avatarUrl: string | null = null;
 
@@ -75,6 +91,8 @@ async function enrichPost(
     .eq('media_type', 'avatar')
     .maybeSingle();
 
+  await assertMediaSession(session);
+
   const path = mediaResult.data?.storage_path;
 
   if (
@@ -84,15 +102,16 @@ async function enrichPost(
       `${post.identity_id}/avatar/`
     )
   ) {
-    const { data: signed, error: signError } =
-      await supabase.storage
-        .from('identity-media')
-        .createSignedUrl(path, 300);
+    const urls = await resolvePublicMediaUrls(
+      'identity-media',
+      [path],
+      session,
+    );
 
-    if (!signError) {
-      avatarUrl = signed?.signedUrl ?? null;
-    }
+    avatarUrl = urls.get(path) ?? null;
   }
+
+  await assertMediaSession(session);
 
   return {
     ...post,
@@ -106,6 +125,12 @@ export async function getSavedPosts(
   offset = 0
 ): Promise<SavedPost[]> {
 
+  const session = await captureMediaSession();
+
+  if (!session) {
+    throw new Error('Please sign in again.');
+  }
+
   const data = await rpc<SavedPost[]>(
     'get_my_studio_bookmarks',
     {
@@ -113,6 +138,8 @@ export async function getSavedPosts(
       p_offset: offset,
     }
   );
+
+  await assertMediaSession(session);
 
   if (!Array.isArray(data)) {
     throw new Error(
@@ -126,12 +153,16 @@ export async function getSavedPosts(
       item.post_id === item.post.post_id
   );
 
-  return Promise.all(
+  const posts = await Promise.all(
     available.map(async (item) => ({
       ...item,
-      post: await enrichPost(item.post),
+      post: await enrichPost(item.post, session),
     }))
   );
+
+  await assertMediaSession(session);
+
+  return posts;
 }
 
 export async function getSinglePost(
@@ -145,15 +176,23 @@ export async function getSinglePost(
     return null;
   }
 
+  const session = await captureMediaSession();
+
   const post =
     await rpc<CollectionPost | null>(
       'get_studio_post',
       { p_post_id: postId }
     );
 
+  await assertMediaSession(session);
+
   if (!post || post.post_id !== postId) {
     return null;
   }
 
-  return enrichPost(post);
+  const enriched = await enrichPost(post, session);
+
+  await assertMediaSession(session);
+
+  return enriched;
 }
