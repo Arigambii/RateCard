@@ -1,4 +1,33 @@
 import { supabase } from './supabase';
+import { resolveMediaUrls } from './mediaResolver';
+import { assertMutationSession } from './sessionMutation';
+
+async function captureAvatarSession() {
+  const { data: { session }, error } =
+    await supabase.auth.getSession();
+
+  if (error || !session) {
+    throw new Error('Please sign in again.');
+  }
+
+  return {
+    user: { id: session.user.id },
+    access_token: session.access_token,
+  };
+}
+
+function validAvatarPath(item: {
+  identity_id: string;
+  avatar_path?: string | null;
+}): string | null {
+  const path = item.avatar_path;
+
+  return typeof path === 'string' &&
+    path.startsWith(`${item.identity_id}/avatar/`)
+    ? path
+    : null;
+}
+
 
 import type { ComponentProps } from 'react';
 import type VerificationBadge from '../components/VerificationBadge';
@@ -33,6 +62,8 @@ export type PersonalizedDiscoveryResult = {
 export async function getPersonalizedDiscovery():
   Promise<PersonalizedDiscoveryResult> {
 
+  const session = await captureAvatarSession();
+
   const { data, error } = await supabase.rpc(
     'get_personalized_discovery',
     { p_limit: 12 }
@@ -53,64 +84,35 @@ export async function getPersonalizedDiscovery():
   const result =
     data as PersonalizedDiscoveryResult;
 
-  const cache =
-    new Map<string, Promise<string | null>>();
+  await assertMutationSession(session);
 
-  function signAvatar(item: {
+  const paths = [...result.people, ...result.posts]
+    .map(validAvatarPath)
+    .filter((path): path is string => path !== null);
+
+  const urls = await resolveMediaUrls(
+    'identity-media',
+    paths,
+  );
+
+  await assertMutationSession(session);
+
+  function avatarUrl(item: {
     identity_id: string;
-    avatar_path: string | null;
-  }): Promise<string | null> {
-
-    const path = item.avatar_path;
-
-    if (
-      !path ||
-      !path.startsWith(
-        `${item.identity_id}/avatar/`
-      )
-    ) {
-      return Promise.resolve(null);
-    }
-
-    const existing = cache.get(path);
-
-    if (existing) return existing;
-
-    const request = (async () => {
-
-      const { data, error } =
-        await supabase.storage
-          .from('identity-media')
-          .createSignedUrl(path, 300);
-
-      return error
-        ? null
-        : data?.signedUrl ?? null;
-
-    })();
-
-    cache.set(path, request);
-
-    return request;
+    avatar_path?: string | null;
+  }): string | null {
+    const path = validAvatarPath(item);
+    return path ? urls.get(path) ?? null : null;
   }
 
-  const [people, posts] = await Promise.all([
-
-    Promise.all(
-      result.people.map(async (item) => ({
-        ...item,
-        avatarUrl: await signAvatar(item),
-      }))
-    ),
-
-    Promise.all(
-      result.posts.map(async (item) => ({
-        ...item,
-        avatarUrl: await signAvatar(item),
-      }))
-    ),
-
-  ]);
-
-  return { people, posts };
+  return {
+    people: result.people.map((item) => ({
+      ...item,
+      avatarUrl: avatarUrl(item),
+    })),
+    posts: result.posts.map((item) => ({
+      ...item,
+      avatarUrl: avatarUrl(item),
+    })),
+  };
 }

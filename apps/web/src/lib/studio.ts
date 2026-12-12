@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { resolveMediaUrls } from './mediaResolver';
 
 import type { ComponentProps } from 'react';
 import type VerificationBadge from '../components/VerificationBadge';
@@ -160,10 +161,75 @@ export async function getMyPosts(
   return data;
 }
 
+async function captureTimelineSession() {
+  const { data, error } = await supabase.auth.getSession();
+
+  if (error || !data.session) {
+    throw new Error('Timeline session unavailable.');
+  }
+
+  return {
+    userId: data.session.user.id,
+    accessToken: data.session.access_token,
+  };
+}
+
+async function assertTimelineSession(
+  expected: Awaited<ReturnType<typeof captureTimelineSession>>,
+) {
+  const current = await captureTimelineSession();
+
+  if (
+    current.userId !== expected.userId ||
+    current.accessToken !== expected.accessToken
+  ) {
+    throw new Error('Session changed during timeline loading.');
+  }
+}
+
+async function resolveTimelineAvatars(
+  posts: TimelinePost[],
+): Promise<TimelinePost[]> {
+  function validAvatarPath(post: TimelinePost): string | null {
+    const path = post.author.avatar_path;
+
+    return (
+      typeof path === 'string' &&
+      path.startsWith(`${post.identity_id}/avatar/`)
+    ) ? path : null;
+  }
+
+  const paths = posts.flatMap((post) => {
+    const path = validAvatarPath(post);
+    return path ? [path] : [];
+  });
+
+  const urls = await resolveMediaUrls(
+    'identity-media',
+    paths,
+  );
+
+  return posts.map((post) => {
+    const path = validAvatarPath(post);
+
+    return {
+      ...post,
+      author: {
+        ...post.author,
+        avatar_url: path
+          ? urls.get(path) ?? null
+          : null,
+      },
+    };
+  });
+}
+
 export async function getTimeline(
   feed: Feed,
   cursor?: TimelinePost
 ): Promise<TimelinePost[]> {
+  const session = await captureTimelineSession();
+
   const data = await rpc<TimelinePost[]>(
     'get_studio_timeline',
     {
@@ -178,56 +244,15 @@ export async function getTimeline(
     throw new Error('Invalid timeline response.');
   }
 
-  // Sign each unique avatar path once per request.
-  const avatars = new Map<string, Promise<string | null>>();
+  await assertTimelineSession(session);
 
-  function signAvatar(post: TimelinePost) {
-    const path = post.author.avatar_path;
+  const posts = await resolveTimelineAvatars(data);
 
-    if (
-      !path ||
-      !path.startsWith(
-        `${post.identity_id}/avatar/`
-      )
-    ) {
-      return Promise.resolve(null);
-    }
+  await assertTimelineSession(session);
 
-    const cached = avatars.get(path);
-
-    if (cached) return cached;
-
-    const request = (async () => {
-      try {
-        const { data, error } =
-          await supabase.storage
-            .from('identity-media')
-            .createSignedUrl(path, 300);
-
-        return error
-          ? null
-          : data?.signedUrl ?? null;
-
-      } catch {
-        return null;
-      }
-    })();
-
-    avatars.set(path, request);
-
-    return request;
-  }
-
-  return Promise.all(
-    data.map(async (post) => ({
-      ...post,
-      author: {
-        ...post.author,
-        avatar_url: await signAvatar(post),
-      },
-    }))
-  );
+  return posts;
 }
+
 
 export function studioError(error: unknown) {
   if (
@@ -247,4 +272,136 @@ export function initials(name: string) {
     .slice(0, 2)
     .map((part) => part.charAt(0).toUpperCase())
     .join('');
+}
+
+/**
+ * Revalidates access to previously loaded Studio posts.
+ * Only IDs still authorised by the database are returned.
+ * Errors propagate to the caller so access can fail closed.
+ */
+export async function revalidateStudioPosts(
+  postIds: string[],
+): Promise<string[]> {
+  const uniqueIds = [...new Set(postIds)];
+  const authorisedIds = new Set<string>();
+  const batchSize = 100;
+
+  for (let offset = 0; offset < uniqueIds.length; offset += batchSize) {
+    const batch = uniqueIds.slice(offset, offset + batchSize);
+
+    const result = await rpc<string[]>("revalidate_studio_posts", {
+      p_post_ids: batch,
+    });
+
+    if (
+      !Array.isArray(result) ||
+      result.some(
+        (id) => typeof id !== "string" || !batch.includes(id),
+      )
+    ) {
+      throw new Error("Invalid Studio revalidation response.");
+    }
+
+    for (const id of result) {
+      authorisedIds.add(id);
+    }
+  }
+
+  return uniqueIds.filter((id) => authorisedIds.has(id));
+}
+
+/**
+ * Retrieves current metadata for previously loaded timeline posts.
+ * Resolves authorised avatars through the shared media resolver.
+ * Preserves the original timeline ordering.
+ */
+export async function revalidateStudioTimeline(
+  feed: Feed,
+  postIds: string[],
+): Promise<TimelinePost[]> {
+  const uniqueIds = [...new Set(postIds)];
+  const posts = new Map<string, TimelinePost>();
+  const batchSize = 100;
+
+  const { data: initial, error: initialError } =
+    await supabase.auth.getSession();
+
+  if (initialError || !initial.session) {
+    throw new Error('Session unavailable.');
+  }
+
+  const userId = initial.session.user.id;
+  const accessToken = initial.session.access_token;
+
+  async function assertSession() {
+    const { data, error } = await supabase.auth.getSession();
+
+    if (
+      error ||
+      !data.session ||
+      data.session.user.id !== userId ||
+      data.session.access_token !== accessToken
+    ) {
+      throw new Error('Session changed during timeline revalidation.');
+    }
+  }
+
+  for (let offset = 0; offset < uniqueIds.length; offset += batchSize) {
+    await assertSession();
+
+    const batch = uniqueIds.slice(offset, offset + batchSize);
+
+    const result = await rpc<TimelinePost[]>(
+      'revalidate_studio_timeline',
+      {
+        p_feed: feed,
+        p_post_ids: batch,
+      },
+    );
+
+    await assertSession();
+
+    if (!Array.isArray(result)) {
+      throw new Error('Invalid timeline revalidation response.');
+    }
+
+    for (const post of result) {
+      if (
+        !post ||
+        typeof post.post_id !== 'string' ||
+        !batch.includes(post.post_id) ||
+        posts.has(post.post_id) ||
+        typeof post.identity_id !== 'string' ||
+        typeof post.body !== 'string' ||
+        typeof post.published_at !== 'string' ||
+        !post.author ||
+        typeof post.author.handle !== 'string' ||
+        typeof post.author.display_name !== 'string'
+      ) {
+        throw new Error('Invalid timeline post metadata.');
+      }
+
+      posts.set(post.post_id, {
+        ...post,
+        author: {
+          ...post.author,
+          avatar_url: undefined,
+        },
+      });
+    }
+  }
+
+  await assertSession();
+
+  const orderedPosts = uniqueIds.flatMap((id) => {
+    const post = posts.get(id);
+    return post ? [post] : [];
+  });
+
+  const resolvedPosts =
+    await resolveTimelineAvatars(orderedPosts);
+
+  await assertSession();
+
+  return resolvedPosts;
 }

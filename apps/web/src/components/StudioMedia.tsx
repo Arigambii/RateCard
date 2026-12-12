@@ -2,14 +2,20 @@
 
 import {
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
 import { supabase } from '../lib/supabase';
 
 import {
+  classifySessionTransition,
+  type SessionIdentity,
+} from '../lib/sessionLifecycle';
+
+import {
   getPostMedia,
-  signStudioMedia,
+  resolveStudioMedia,
   type MediaRecord,
 } from '../lib/studioMedia';
 
@@ -43,13 +49,34 @@ function PostAttachments({
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
 
+  const [mediaConcealed, setMediaConcealed] =
+    useState(true);
+
+  const mediaContainer = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     let active = true;
     let generation = 0;
     let timer: number | undefined;
 
+    function isHidden() {
+      return document.visibilityState === 'hidden';
+    }
+
+    function concealMedia() {
+      setMediaConcealed(true);
+
+      mediaContainer.current
+        ?.querySelectorAll<HTMLMediaElement>('audio, video')
+        .forEach((element) => element.pause());
+    }
+
     async function load() {
+      if (!active || isHidden()) return;
+
       const current = ++generation;
+
+      concealMedia();
 
       try {
         const {
@@ -62,19 +89,9 @@ function PostAttachments({
         const records =
           await getPostMedia([postId]);
 
-        const signed = await Promise.all(
-          records
-            .filter((record) =>
-              record.post_id === postId
-            )
-            .map(async (record) => {
-              const signedUrl =
-                await signStudioMedia(record);
-
-              return signedUrl
-                ? { ...record, signedUrl }
-                : null;
-            })
+        const signed = await resolveStudioMedia(
+          records.filter(record => record.post_id === postId),
+          session,
         );
 
         const {
@@ -86,20 +103,19 @@ function PostAttachments({
 
         if (
           !active ||
+          isHidden() ||
           generation !== current ||
           session?.user.id !== latest?.user.id ||
           session?.access_token !== latest?.access_token
         ) return;
 
-        const available = signed.filter(
-          (item): item is SignedMedia =>
-            item !== null
-        );
+        const available = signed;
 
         setMedia(available);
         setError(
           records.length !== available.length
         );
+        setMediaConcealed(false);
 
       } catch {
         if (
@@ -108,27 +124,59 @@ function PostAttachments({
         ) {
           setMedia([]);
           setError(true);
+          setMediaConcealed(false);
         }
       }
     }
 
     function scheduleLoad() {
+      generation += 1;
       window.clearTimeout(timer);
 
+      concealMedia();
+
+      if (isHidden()) return;
+
       timer = window.setTimeout(() => {
-        if (active) void load();
-      }, 0);
+        if (active && !isHidden()) void load();
+      }, 50);
     }
 
     scheduleLoad();
 
+    let observedSession: SessionIdentity = null;
+
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'INITIAL_SESSION') return;
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      const transition = classifySessionTransition(
+        observedSession,
+        session,
+        event,
+      );
+
+      observedSession =
+        event === 'SIGNED_OUT' ? null : session;
+
+      if (
+        transition === 'initial' ||
+        (
+          transition === 'unchanged' &&
+          event === 'SIGNED_IN'
+        )
+      ) return;
 
       generation += 1;
-      setMedia([]);
+      concealMedia();
+
+      if (
+        transition === 'account-changed' ||
+        transition === 'signed-out'
+      ) {
+        setMedia([]);
+        setError(false);
+      }
+
       scheduleLoad();
     });
 
@@ -138,7 +186,7 @@ function PostAttachments({
       ) {
         generation += 1;
         window.clearTimeout(timer);
-        setMedia([]);
+        concealMedia();
       } else {
         scheduleLoad();
       }
@@ -164,7 +212,7 @@ function PostAttachments({
   }, [postId, revision]);
 
   function retryMedia() {
-    setMedia([]);
+    setMediaConcealed(true);
     setError(false);
     setRevision((old) => old + 1);
   }
@@ -174,7 +222,17 @@ function PostAttachments({
   }
 
   return (
-    <div className={styles.mediaCollection}>
+    <div
+      ref={mediaContainer}
+      className={styles.mediaCollection}
+      inert={mediaConcealed}
+      aria-hidden={mediaConcealed}
+      style={{
+        visibility: mediaConcealed
+          ? 'hidden'
+          : undefined,
+      }}
+    >
       {media.map((item) => (
         <div
           key={item.media_id}

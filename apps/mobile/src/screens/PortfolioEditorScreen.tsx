@@ -1,4 +1,7 @@
-﻿import {
+import { useScreenOperationGuard } from '../lib/useScreenOperationGuard';
+import type { ScreenOperation } from '../lib/screenOperationGuard';
+
+import {
   useEffect,
   useRef,
   useState,
@@ -83,11 +86,41 @@ export default function PortfolioEditorScreen({
   const [message, setMessage] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
+  const {
+    interactive,
+    capture,
+    isCurrent,
+    verify,
+  } = useScreenOperationGuard();
+
+  const validatedOperation = useRef<ScreenOperation | null>(null);
+  const loadedProject = useRef<{
+    userId: string;
+    projectId: string | undefined;
+    reloadKey: number;
+    version: Project['version'] | null;
+  } | null>(null);
+
   const saveLock = useRef(false);
   const allowLeave = useRef(false);
 
   useEffect(() => {
     let mounted = true;
+    validatedOperation.current = null;
+
+    if (!interactive) {
+      setReady(false);
+      return;
+    }
+
+    const operation = capture();
+
+    if (!operation) {
+      setReady(false);
+      return;
+    }
+
+    const currentOperation = operation;
 
     async function initialise() {
       setLoading(true);
@@ -95,7 +128,13 @@ export default function PortfolioEditorScreen({
       setMessage('');
 
       try {
-        const result = await loadPortfolio();
+        await verify(currentOperation);
+
+        const result = await loadPortfolio(currentOperation.scope);
+
+        await verify(currentOperation);
+
+        if (!mounted || !isCurrent(currentOperation)) return;
 
         if (!result.identity) {
           throw new Error(
@@ -103,7 +142,7 @@ export default function PortfolioEditorScreen({
           );
         }
 
-        if (!mounted) return;
+        if (!mounted || !isCurrent(currentOperation)) return;
 
         setIdentity(result.identity);
 
@@ -118,26 +157,68 @@ export default function PortfolioEditorScreen({
             );
           }
 
+          const previous = loadedProject.current;
+
+          const sameEditor =
+            previous?.userId === currentOperation.scope.userId &&
+            previous.projectId === projectId &&
+            previous.reloadKey === reloadKey;
+
+          if (sameEditor && previous.version !== existing.version) {
+            throw new Error(
+              'This project changed while you were editing. Reload before saving.'
+            );
+          }
+
           setProject(existing);
-          setForm(projectToForm(existing));
-          setSortOrder(String(existing.sort_order));
+
+          if (!sameEditor) {
+            setForm(projectToForm(existing));
+            setSortOrder(String(existing.sort_order));
+            setDirty(false);
+          }
+
+          loadedProject.current = {
+            userId: currentOperation.scope.userId,
+            projectId,
+            reloadKey,
+            version: existing.version,
+          };
 
         } else {
+          const previous = loadedProject.current;
+
+          const sameEditor =
+            previous?.userId === currentOperation.scope.userId &&
+            previous.projectId === projectId &&
+            previous.reloadKey === reloadKey;
+
           setProject(null);
-          setForm({ ...EMPTY_PROJECT_FORM });
-          setSortOrder('0');
+
+          if (!sameEditor) {
+            setForm({ ...EMPTY_PROJECT_FORM });
+            setSortOrder('0');
+            setDirty(false);
+          }
+
+          loadedProject.current = {
+            userId: currentOperation.scope.userId,
+            projectId,
+            reloadKey,
+            version: null,
+          };
         }
 
-        setDirty(false);
+        validatedOperation.current = currentOperation;
         setReady(true);
 
       } catch (error) {
-        if (mounted) {
+        if (mounted && isCurrent(currentOperation)) {
           setMessage(getErrorMessage(error));
         }
 
       } finally {
-        if (mounted) {
+        if (mounted && isCurrent(currentOperation)) {
           setLoading(false);
         }
       }
@@ -147,8 +228,16 @@ export default function PortfolioEditorScreen({
 
     return () => {
       mounted = false;
+      validatedOperation.current = null;
     };
-  }, [projectId, reloadKey]);
+  }, [
+    projectId,
+    reloadKey,
+    interactive,
+    capture,
+    isCurrent,
+    verify,
+  ]);
 
   useEffect(() => {
     return navigation.addListener(
@@ -165,6 +254,10 @@ export default function PortfolioEditorScreen({
 
         event.preventDefault();
 
+        const operation = capture();
+
+        if (!operation) return;
+
         Alert.alert(
           'Discard changes?',
           'Your unsaved project changes will be lost.',
@@ -177,6 +270,8 @@ export default function PortfolioEditorScreen({
               text: 'Discard',
               style: 'destructive',
               onPress: () => {
+                if (!isCurrent(operation)) return;
+
                 allowLeave.current = true;
                 navigation.dispatch(event.data.action);
               },
@@ -185,12 +280,18 @@ export default function PortfolioEditorScreen({
         );
       }
     );
-  }, [navigation, dirty]);
+  }, [navigation, dirty, capture, isCurrent]);
 
   function updateForm<K extends keyof ProjectForm>(
     key: K,
     value: ProjectForm[K]
   ) {
+    if (
+      !interactive ||
+      !isCurrent(validatedOperation.current) ||
+      saveLock.current
+    ) return;
+
     setForm(previous => ({
       ...previous,
       [key]: value,
@@ -201,9 +302,12 @@ export default function PortfolioEditorScreen({
   }
 
   async function performSave(
-    candidate: ProjectForm
+    candidate: ProjectForm,
+    operation: ScreenOperation
   ) {
     if (
+      !isCurrent(operation) ||
+      operation !== validatedOperation.current ||
       !identity ||
       !ready ||
       saveLock.current
@@ -216,21 +320,37 @@ export default function PortfolioEditorScreen({
     setMessage('');
 
     try {
+      await verify(operation);
+
+      if (operation !== validatedOperation.current) return;
+
       await saveProject(
         identity.id,
         candidate,
-        project
+        project,
+        operation.scope
       );
 
+      await verify(operation);
+
+      if (operation !== validatedOperation.current) return;
+
+      validatedOperation.current = null;
       allowLeave.current = true;
       setDirty(false);
 
       navigation.goBack();
 
     } catch (error) {
+      if (
+        !isCurrent(operation) ||
+        operation !== validatedOperation.current
+      ) return;
+
       setMessage(getErrorMessage(error));
 
       if (error instanceof PartialProjectSaveError) {
+        validatedOperation.current = null;
         setReady(false);
 
         Alert.alert(
@@ -240,6 +360,8 @@ export default function PortfolioEditorScreen({
             {
               text: 'Return to portfolio',
               onPress: () => {
+                if (!isCurrent(operation)) return;
+
                 allowLeave.current = true;
                 navigation.goBack();
               },
@@ -256,7 +378,11 @@ export default function PortfolioEditorScreen({
   }
 
   function handleSave() {
+    const operation = validatedOperation.current;
+
     if (
+      !interactive ||
+      !isCurrent(operation) ||
       !ready ||
       saving ||
       saveLock.current
@@ -298,7 +424,7 @@ export default function PortfolioEditorScreen({
           {
             text: 'Publish',
             onPress: () =>
-              void performSave(candidate),
+              void performSave(candidate, operation),
           },
         ]
       );
@@ -306,7 +432,7 @@ export default function PortfolioEditorScreen({
       return;
     }
 
-    void performSave(candidate);
+    void performSave(candidate, operation);
   }
 
   const fields = [

@@ -9,6 +9,16 @@ import {
 import Link from 'next/link';
 
 import { supabase } from '../lib/supabase';
+
+import type {
+  MutationSession,
+} from '../lib/sessionMutation';
+
+import {
+  classifySessionTransition,
+  sameSession,
+  type SessionIdentity,
+} from '../lib/sessionLifecycle';
 import VerificationBadge from './VerificationBadge';
 import StudioShareButton from './StudioShareButton';
 
@@ -23,9 +33,15 @@ import {
   type Reaction,
   type Engagement,
   type StudioComment,
+  type StudioReplyTarget,
+  revalidateStudioReplyTarget,
 } from '../lib/studioEngagement';
 
 import styles from './StudioEngagement.module.css';
+
+function isDocumentHidden(): boolean {
+  return document.visibilityState === 'hidden';
+}
 
 function Symbol({
   name,
@@ -101,8 +117,19 @@ function EngagementControls({
 
   const [body, setBody] = useState('');
 
+  const [replyParentId, setReplyParentId] =
+    useState<string | null>(null);
+
+  const replyParentRef = useRef<string | null>(null);
+
   const [replyTo, setReplyTo] =
-    useState<StudioComment | null>(null);
+    useState<StudioReplyTarget | null>(null);
+
+  function clearReplyTarget() {
+    replyParentRef.current = null;
+    setReplyParentId(null);
+    setReplyTo(null);
+  }
 
   const [offset, setOffset] = useState(0);
 
@@ -118,31 +145,66 @@ function EngagementControls({
 
   const operation = useRef(false);
 
+  const validatedSession =
+    useRef<MutationSession | null>(null);
+
+  const [renderedSession, setRenderedSession] =
+    useState<MutationSession | null>(null);
+
   useEffect(() => {
     mounted.current = true;
 
+    let observedSession: SessionIdentity = null;
+
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'INITIAL_SESSION') return;
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      const transition = classifySessionTransition(
+        observedSession,
+        session,
+        event,
+      );
+
+      observedSession =
+        event === 'SIGNED_OUT' ? null : session;
+
+      if (
+        transition === 'initial' ||
+        (
+          transition === 'unchanged' &&
+          event === 'SIGNED_IN'
+        )
+      ) return;
 
       generation.current += 1;
+      validatedSession.current = null;
+      setRenderedSession(null);
 
       setSummary(null);
       setComments([]);
       setReplies({});
-      setBody('');
       setReplyTo(null);
       setShowReactions(false);
-      setShowComments(false);
-      setOffset(0);
+
+      if (
+        transition === 'account-changed' ||
+        transition === 'signed-out'
+      ) {
+        replyParentRef.current = null;
+        setReplyParentId(null);
+        setBody('');
+        setShowComments(false);
+        setOffset(0);
+      }
 
       setRevision((old) => old + 1);
     });
 
     function onVisibilityChange() {
-      if (document.visibilityState === 'hidden') {
+      if (isDocumentHidden()) {
         generation.current += 1;
+        validatedSession.current = null;
+        setRenderedSession(null);
         setSummary(null);
         setComments([]);
         setReplies({});
@@ -160,6 +222,7 @@ function EngagementControls({
     return () => {
       mounted.current = false;
       generation.current += 1;
+      validatedSession.current = null;
 
       subscription.unsubscribe();
 
@@ -174,8 +237,13 @@ function EngagementControls({
     let active = true;
 
     const current = ++generation.current;
+    validatedSession.current = null;
 
     async function load() {
+      if (!active || isDocumentHidden()) return;
+
+      setReplyTo(null);
+
       try {
         const {
           data: { session },
@@ -191,6 +259,17 @@ function EngagementControls({
             ? await getComments(postId, null, offset)
             : [];
 
+        const intendedParent = replyParentRef.current;
+
+        const target =
+          session && data?.can_interact && intendedParent
+            ? await revalidateStudioReplyTarget(
+                session,
+                postId,
+                intendedParent
+              )
+            : null;
+
         const {
           data: { session: latest },
           error: latestError,
@@ -200,13 +279,27 @@ function EngagementControls({
 
         if (
           !active ||
+          isDocumentHidden() ||
+          intendedParent !== replyParentRef.current ||
           current !== generation.current ||
           session?.user.id !== latest?.user.id ||
           session?.access_token !== latest?.access_token
         ) return;
 
+        const binding: MutationSession | null =
+          session && data
+            ? {
+                user: { id: session.user.id },
+                access_token: session.access_token,
+              }
+            : null;
+
+        validatedSession.current = binding;
+        setRenderedSession(binding);
+
         setSummary(data);
         setComments(result);
+        setReplyTo(target);
         setError('');
 
       } catch {
@@ -217,6 +310,7 @@ function EngagementControls({
           setSummary(null);
           setComments([]);
           setReplies({});
+          setReplyTo(null);
           setError('Unable to load interactions.');
         }
       }
@@ -234,10 +328,18 @@ function EngagementControls({
   }, [postId, showComments, offset, revision]);
 
   async function mutate(
-    action: () => Promise<unknown>,
+    action: (session: MutationSession) => Promise<unknown>,
     after?: () => void
   ) {
-    if (operation.current) return;
+    if (
+      operation.current ||
+      !mounted.current ||
+      !renderedSession ||
+      renderedSession !== validatedSession.current ||
+      isDocumentHidden()
+    ) return;
+
+    const expected = renderedSession;
 
     operation.current = true;
     setBusy(true);
@@ -251,8 +353,12 @@ function EngagementControls({
         error: authError,
       } = await supabase.auth.getSession();
 
-      if (authError || !session) {
-        throw new Error('Please sign in first.');
+      if (
+        authError ||
+        !session ||
+        !sameSession(expected, session)
+      ) {
+        throw new Error('Session changed. Refresh and try again.');
       }
 
       if (
@@ -260,7 +366,12 @@ function EngagementControls({
         current !== generation.current
       ) return;
 
-      await action();
+      if (
+        expected !== validatedSession.current ||
+        isDocumentHidden()
+      ) return;
+
+      await action(expected);
 
       const {
         data: { session: latest },
@@ -272,8 +383,12 @@ function EngagementControls({
       if (
         !mounted.current ||
         current !== generation.current ||
-        session.user.id !== latest?.user.id
+        !sameSession(expected, latest) ||
+        expected !== validatedSession.current
       ) return;
+
+      validatedSession.current = null;
+      setRenderedSession(null);
 
       after?.();
 
@@ -311,7 +426,7 @@ function EngagementControls({
         : value;
 
     void mutate(
-      () => setReaction(postId, next),
+      (session) => setReaction(session, postId, next),
       () => setShowReactions(false)
     );
   }
@@ -362,17 +477,93 @@ function EngagementControls({
   function submitComment() {
     if (!summary?.can_interact) return;
 
+    const parentId = replyParentRef.current;
+
+    if (parentId !== replyParentId) return;
+
+    if (parentId && replyTo?.comment_id !== parentId) {
+      setError('Reply target must be revalidated.');
+      return;
+    }
+
+    const current = generation.current;
+    const draft = body;
+
     void mutate(
-      () => addComment(
-        postId,
-        body,
-        replyTo?.comment_id ?? null
-      ),
+      async (session) => {
+        if (parentId) {
+          let target: StudioReplyTarget | null;
+
+          try {
+            target = await revalidateStudioReplyTarget(
+              session,
+              postId,
+              parentId
+            );
+          } catch (failure) {
+            if (
+              mounted.current &&
+              current === generation.current
+            ) {
+              setReplyTo(null);
+            }
+
+            throw failure;
+          }
+
+          if (
+            !mounted.current ||
+            current !== generation.current ||
+            session !== validatedSession.current ||
+            parentId !== replyParentRef.current ||
+            isDocumentHidden()
+          ) {
+            throw new Error('Reply context changed.');
+          }
+
+          if (!target) {
+            setReplyTo(null);
+            throw new Error('Reply target is no longer available.');
+          }
+        }
+
+        return addComment(
+          session,
+          postId,
+          draft,
+          parentId
+        );
+      },
       () => {
         setBody('');
-        setReplyTo(null);
+        clearReplyTarget();
       }
     );
+  }
+
+  function selectReplyTarget(comment: StudioComment) {
+    if (
+      operation.current ||
+      !renderedSession ||
+      renderedSession !== validatedSession.current ||
+      isDocumentHidden()
+    ) return;
+
+    if (replyParentRef.current === comment.comment_id) return;
+
+    if (
+      body.trim() &&
+      !window.confirm('Use your current draft for this reply?')
+    ) return;
+
+    generation.current += 1;
+    validatedSession.current = null;
+    setRenderedSession(null);
+
+    replyParentRef.current = comment.comment_id;
+    setReplyParentId(comment.comment_id);
+    setReplyTo(null);
+    setRevision((old) => old + 1);
   }
 
   function renderComment(
@@ -420,7 +611,7 @@ function EngagementControls({
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => setReplyTo(comment)}
+                onClick={() => selectReplyTarget(comment)}
               >
                 Reply
               </button>
@@ -436,8 +627,8 @@ function EngagementControls({
                       'Remove this comment?'
                     )
                   ) {
-                    void mutate(() =>
-                      removeComment(comment.comment_id)
+                    void mutate((session) =>
+                      removeComment(session, comment.comment_id)
                     );
                   }
                 }}
@@ -562,7 +753,7 @@ function EngagementControls({
                   disabled={busy}
                   onClick={() =>
                     void mutate(
-                      () => setReaction(postId, null),
+                      (session) => setReaction(session, postId, null),
                       () => setShowReactions(false)
                     )
                   }
@@ -603,8 +794,9 @@ function EngagementControls({
           }
           aria-pressed={summary.viewer_saved}
           onClick={() =>
-            void mutate(() =>
+            void mutate((session) =>
               setBookmark(
+                session,
                 postId,
                 !summary.viewer_saved
               )
@@ -646,6 +838,12 @@ function EngagementControls({
                 type="button"
                 disabled={offset === 0}
                 onClick={() => {
+                  if (operation.current) return;
+
+                  generation.current += 1;
+                  validatedSession.current = null;
+                  setRenderedSession(null);
+
                   setComments([]);
                   setReplies({});
                   setReplyTo(null);
@@ -665,6 +863,12 @@ function EngagementControls({
                   offset + 30 > 10000
                 }
                 onClick={() => {
+                  if (operation.current) return;
+
+                  generation.current += 1;
+                  validatedSession.current = null;
+                  setRenderedSession(null);
+
                   setComments([]);
                   setReplies({});
                   setReplyTo(null);
@@ -685,15 +889,50 @@ function EngagementControls({
                 submitComment();
               }}
             >
-              {replyTo && (
+              {replyParentId && (
                 <div className={styles.replyTarget}>
-                  Replying to {replyTo.display_name}
+                  {replyTo?.comment_id === replyParentId
+                    ? `Replying to ${replyTo.display_name}`
+                    : 'Reply target unavailable or awaiting validation.'}
+
+                  {!replyTo && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        if (operation.current) return;
+
+                        generation.current += 1;
+                        validatedSession.current = null;
+                        setRenderedSession(null);
+                        setRevision((old) => old + 1);
+                      }}
+                    >
+                      Revalidate
+                    </button>
+                  )}
 
                   <button
                     type="button"
-                    onClick={() => setReplyTo(null)}
+                    disabled={busy}
+                    onClick={() => {
+                      if (operation.current) return;
+
+                      if (
+                        body.trim() &&
+                        !window.confirm(
+                          'Keep this draft as a new standalone comment?'
+                        )
+                      ) return;
+
+                      generation.current += 1;
+                      validatedSession.current = null;
+                      setRenderedSession(null);
+                      clearReplyTarget();
+                      setRevision((old) => old + 1);
+                    }}
                   >
-                    Cancel
+                    Post as new comment
                   </button>
                 </div>
               )}
@@ -716,11 +955,16 @@ function EngagementControls({
                   className={styles.submit}
                   disabled={
                     busy ||
+                    !renderedSession ||
+                    (
+                      replyParentId !== null &&
+                      replyTo?.comment_id !== replyParentId
+                    ) ||
                     !body.trim() ||
                     Array.from(body.trim()).length > 2000
                   }
                 >
-                  Reply
+                  {replyParentId ? 'Reply' : 'Comment'}
                 </button>
               </div>
             </form>

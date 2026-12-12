@@ -1,5 +1,8 @@
 'use client';
 
+import { optimiseImage } from '../lib/imageOptimiser';
+import { createBoundSupabase } from '../lib/supabase';
+
 import {
   useEffect,
   useRef,
@@ -7,6 +10,11 @@ import {
 } from 'react';
 
 import { supabase } from '../lib/supabase';
+import {
+  captureMediaSession,
+  assertMediaSession,
+  resolvePublicMediaUrls,
+} from '../lib/publicMediaResolver';
 
 type MediaType = 'avatar' | 'cover';
 
@@ -38,7 +46,6 @@ const BUCKET = 'identity-media';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-const SIGNED_URL_EXPIRY = 300;
 
 const ALLOWED_TYPES: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -127,6 +134,12 @@ export default function IdentityMediaManager({
       setReady(false);
 
       try {
+        const session = await captureMediaSession();
+
+        if (!session) {
+          throw new Error('Please sign in again.');
+        }
+
         const { data, error } =
           await supabase
             .from('identity_media')
@@ -138,28 +151,24 @@ export default function IdentityMediaManager({
         const records =
           (data || []) as MediaRecord[];
 
-        const items: MediaItem[] =
-          await Promise.all(
-            records.map(async (record) => {
-              const {
-                data: signedData,
-                error: signedError,
-              } = await supabase.storage
-                .from(BUCKET)
-                .createSignedUrl(
-                  record.storage_path,
-                  SIGNED_URL_EXPIRY
-                );
+        await assertMediaSession(session);
 
-              return {
-                ...record,
+        const valid = records.filter(
+          record => typeof record.storage_path === "string" && (record.storage_path.startsWith(`${identityId}/avatar/`) || record.storage_path.startsWith(`${identityId}/cover/`))
+        );
 
-                signedUrl: signedError
-                  ? null
-                  : signedData?.signedUrl || null,
-              };
-            })
-          );
+        const urls = await resolvePublicMediaUrls(
+          'identity-media',
+          valid.map(record => record.storage_path),
+          session,
+        );
+
+        await assertMediaSession(session);
+
+        const items: MediaItem[] = valid.map(record => ({
+          ...record,
+          signedUrl: urls.get(record.storage_path) ?? null,
+        }));
 
         if (!mounted) return;
 
@@ -276,36 +285,6 @@ export default function IdentityMediaManager({
     return null;
   }
 
-  async function validateImageContent(
-    file: File
-  ): Promise<void> {
-
-    const bitmap = await createImageBitmap(file);
-
-    try {
-      if (
-        bitmap.width < 1 ||
-        bitmap.height < 1
-      ) {
-        throw new Error(
-          'The selected image has invalid dimensions.'
-        );
-      }
-
-      if (
-        bitmap.width > 12000 ||
-        bitmap.height > 12000 ||
-        bitmap.width * bitmap.height > 40000000
-      ) {
-        throw new Error(
-          'Image dimensions are too large. Resize the image before uploading.'
-        );
-      }
-
-    } finally {
-      bitmap.close();
-    }
-  }
 
   function selectFile(
     mediaType: MediaType,
@@ -413,16 +392,37 @@ export default function IdentityMediaManager({
     let uploadCompleted = false;
 
     let registrationCompleted = false;
+    let uploadSession: Awaited<ReturnType<typeof captureMediaSession>> = null;
+    let uploadClient: ReturnType<typeof createBoundSupabase> | null = null;
 
     try {
-      // Verify that the browser can decode the image.
+      uploadSession = await captureMediaSession();
 
-      await validateImageContent(
-        selection.file
+      if (!uploadSession) {
+        throw new Error('Authentication required.');
+      }
+
+      uploadClient = createBoundSupabase(
+        uploadSession.access_token
       );
 
+      const result = await optimiseImage(
+        selection.file,
+        mediaType,
+      );
+
+      await assertMediaSession(uploadSession);
+
+      const uploadFile = result.file;
+
+      const outputError = validateFile(uploadFile);
+
+      if (outputError) {
+        throw new Error(outputError);
+      }
+
       const extension =
-        ALLOWED_TYPES[selection.file.type];
+        ALLOWED_TYPES[uploadFile.type];
 
       const fileId = crypto.randomUUID();
 
@@ -432,13 +432,13 @@ export default function IdentityMediaManager({
       // Upload to a new unique storage path.
 
       const { error: uploadError } =
-        await supabase.storage
+        await uploadClient.storage
           .from(BUCKET)
           .upload(
             storagePath,
-            selection.file,
+            uploadFile,
             {
-              contentType: selection.file.type,
+              contentType: uploadFile.type,
               cacheControl: '60',
               upsert: false,
             }
@@ -450,13 +450,15 @@ export default function IdentityMediaManager({
 
       uploadCompleted = true;
 
+      await assertMediaSession(uploadSession);
+
       // Register the image as the current avatar
       // or cover image.
 
       const {
         data: previousPath,
         error: registrationError,
-      } = await supabase.rpc(
+      } = await uploadClient.rpc(
         'set_identity_media',
         {
           p_identity_id: identityId,
@@ -472,6 +474,8 @@ export default function IdentityMediaManager({
       }
 
       registrationCompleted = true;
+
+      await assertMediaSession(uploadSession);
 
       // Remove the previous image after the new
       // database reference has been registered.
@@ -491,10 +495,12 @@ export default function IdentityMediaManager({
           )
         ) {
           try {
+            await assertMediaSession(uploadSession);
+
             const {
               data: currentReference,
               error: verificationError,
-            } = await supabase
+            } = await uploadClient!
               .from('identity_media')
               .select('id')
               .eq('storage_path', previousPath)
@@ -505,8 +511,9 @@ export default function IdentityMediaManager({
             }
 
             if (!currentReference) {
+              await assertMediaSession(uploadSession);
               const { error: cleanupError } =
-                await supabase.storage
+                await uploadClient!.storage
                   .from(BUCKET)
                   .remove([previousPath]);
 
@@ -552,10 +559,12 @@ export default function IdentityMediaManager({
         storagePath
       ) {
         try {
+          await assertMediaSession(uploadSession);
+
           const {
             data: existingReference,
             error: verificationError,
-          } = await supabase
+          } = await uploadClient!
             .from('identity_media')
             .select('id')
             .eq('storage_path', storagePath)
@@ -566,8 +575,9 @@ export default function IdentityMediaManager({
           }
 
           if (!existingReference) {
+            await assertMediaSession(uploadSession);
             const { error: cleanupError } =
-              await supabase.storage
+              await uploadClient!.storage
                 .from(BUCKET)
                 .remove([storagePath]);
 

@@ -2,12 +2,23 @@
 
 import {
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
 import Link from 'next/link';
 
 import { supabase } from '../lib/supabase';
+
+import {
+  classifySessionTransition,
+  sameSession,
+  type SessionIdentity,
+} from '../lib/sessionLifecycle';
+
+import type {
+  MutationSession,
+} from '../lib/sessionMutation';
 
 import {
   getSavedPosts,
@@ -23,7 +34,30 @@ import StudioPostCard from './StudioPostCard';
 
 import styles from './Studio.module.css';
 
+function isDocumentHidden(): boolean {
+  return document.visibilityState === 'hidden';
+}
+
 export default function StudioCollection() {
+  const generation = useRef(0);
+  const mounted = useRef(false);
+  const operation = useRef(false);
+
+  const validatedSession =
+    useRef<MutationSession | null>(null);
+
+  const [renderedSession, setRenderedSession] =
+    useState<MutationSession | null>(null);
+
+  useEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+      generation.current += 1;
+      validatedSession.current = null;
+    };
+  }, []);
   const [posts, setPosts] =
     useState<SavedPost[]>([]);
 
@@ -36,11 +70,19 @@ export default function StudioCollection() {
 
   useEffect(() => {
     let active = true;
-    let generation = 0;
+    let observedSession: SessionIdentity = null;
     let timer: number | undefined;
 
+    generation.current += 1;
+    validatedSession.current = null;
+
     async function load() {
-      const current = ++generation;
+      if (!active || isDocumentHidden()) return;
+
+      const current = ++generation.current;
+
+      validatedSession.current = null;
+      setRenderedSession(null);
 
       setLoading(true);
       setPosts([]);
@@ -69,17 +111,27 @@ export default function StudioCollection() {
 
         if (
           !active ||
-          current !== generation ||
+          current !== generation.current ||
           latest?.user.id !== session.user.id ||
           latest.access_token !== session.access_token
         ) return;
+
+        if (isDocumentHidden()) return;
+
+        const binding: MutationSession = {
+          user: { id: session.user.id },
+          access_token: session.access_token,
+        };
+
+        validatedSession.current = binding;
+        setRenderedSession(binding);
 
         setPosts(result);
 
       } catch (failure) {
         if (
           active &&
-          current === generation
+          current === generation.current
         ) {
           setPosts([]);
 
@@ -94,7 +146,7 @@ export default function StudioCollection() {
       } finally {
         if (
           active &&
-          current === generation
+          current === generation.current
         ) {
           setLoading(false);
         }
@@ -114,25 +166,43 @@ export default function StudioCollection() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(
-      (event) => {
-        if (event === 'INITIAL_SESSION') return;
+      (event, session) => {
+        const transition = classifySessionTransition(
+          observedSession,
+          session,
+          event,
+        );
 
-        generation += 1;
+        observedSession =
+          event === 'SIGNED_OUT' ? null : session;
+
+        if (
+          transition === 'initial' ||
+          (
+            transition === 'unchanged' &&
+            event === 'SIGNED_IN'
+          )
+        ) return;
+
+        generation.current += 1;
+        validatedSession.current = null;
+        setRenderedSession(null);
 
         setPosts([]);
         setLoading(true);
-        setBusy(null);
 
-        scheduleLoad();
+        if (!isDocumentHidden()) {
+          scheduleLoad();
+        }
       }
     );
 
     function onVisibilityChange() {
-      generation += 1;
+      generation.current += 1;
+      validatedSession.current = null;
+      setRenderedSession(null);
 
-      if (
-        document.visibilityState === 'hidden'
-      ) {
+      if (isDocumentHidden()) {
         window.clearTimeout(timer);
         setPosts([]);
         setLoading(true);
@@ -148,7 +218,8 @@ export default function StudioCollection() {
 
     return () => {
       active = false;
-      generation += 1;
+      generation.current += 1;
+      validatedSession.current = null;
 
       window.clearTimeout(timer);
       subscription.unsubscribe();
@@ -161,7 +232,20 @@ export default function StudioCollection() {
   }, [offset, revision]);
 
   async function removeSaved(item: SavedPost) {
-    if (busy || loading) return;
+    if (
+      operation.current ||
+      busy ||
+      loading ||
+      !mounted.current ||
+      !renderedSession ||
+      renderedSession !== validatedSession.current ||
+      isDocumentHidden()
+    ) return;
+
+    const expected = renderedSession;
+    const current = generation.current;
+
+    operation.current = true;
 
     setBusy(item.post_id);
     setError('');
@@ -172,11 +256,22 @@ export default function StudioCollection() {
         error: sessionError,
       } = await supabase.auth.getSession();
 
-      if (sessionError || !session) {
-        throw new Error('Sign in again.');
+      if (
+        sessionError ||
+        !session ||
+        !sameSession(expected, session)
+      ) {
+        throw new Error('Session changed. Refresh and try again.');
       }
 
-      await setBookmark(item.post_id, false);
+      if (
+        !mounted.current ||
+        current !== generation.current ||
+        expected !== validatedSession.current ||
+        isDocumentHidden()
+      ) return;
+
+      await setBookmark(expected, item.post_id, false);
 
       const {
         data: { session: latest },
@@ -186,8 +281,15 @@ export default function StudioCollection() {
       if (latestError) throw latestError;
 
       if (
-        session.user.id !== latest?.user.id
+        !mounted.current ||
+        current !== generation.current ||
+        !sameSession(expected, latest) ||
+        expected !== validatedSession.current ||
+        isDocumentHidden()
       ) return;
+
+      validatedSession.current = null;
+      setRenderedSession(null);
 
       if (posts.length === 1 && offset > 0) {
         setOffset(
@@ -198,9 +300,19 @@ export default function StudioCollection() {
       setRevision((old) => old + 1);
 
     } catch {
-      setError('Unable to remove saved post.');
+      if (
+        mounted.current &&
+        current === generation.current &&
+        expected === validatedSession.current
+      ) {
+        setError('Unable to remove saved post. Refresh before trying again.');
+      }
     } finally {
-      setBusy(null);
+      operation.current = false;
+
+      if (mounted.current) {
+        setBusy(null);
+      }
     }
   }
 

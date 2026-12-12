@@ -1,4 +1,7 @@
-﻿import {
+import { useScreenOperationGuard } from '../lib/useScreenOperationGuard';
+import type { ScreenOperation } from '../lib/screenOperationGuard';
+
+import {
   useCallback,
   useRef,
   useState,
@@ -91,17 +94,43 @@ export default function PortfolioMediaScreen({
   const [message, setMessage] = useState('');
   const [success, setSuccess] = useState(false);
 
+  const {
+    interactive,
+    capture,
+    isCurrent,
+    verify,
+  } = useScreenOperationGuard();
+
+  const validatedOperation = useRef<ScreenOperation | null>(null);
+  const selectedOperation = useRef<ScreenOperation | null>(null);
+  const focused = useRef(false);
   const operationLock = useRef(false);
   const requestId = useRef(0);
 
   const refresh = useCallback(async () => {
+    const operation = capture();
+
+    if (!operation || !focused.current) return;
+
     const id = ++requestId.current;
+    validatedOperation.current = null;
+    selectedOperation.current = null;
+
+    setSelected(null);
+    setAltText('');
+    setCaption('');
 
     setLoading(true);
     setReady(false);
 
     try {
-      const result = await loadPortfolio();
+      await verify(operation);
+
+      const result = await loadPortfolio(operation.scope);
+
+      await verify(operation);
+
+      if (id !== requestId.current || !focused.current) return;
 
       if (!result.identity) {
         throw new Error(
@@ -122,18 +151,22 @@ export default function PortfolioMediaScreen({
 
       const items = await loadPortfolioMedia(
         result.identity.id,
-        currentProject.id
+        currentProject.id,
+        operation.scope
       );
 
-      if (id !== requestId.current) return;
+      await verify(operation);
+
+      if (id !== requestId.current || !isCurrent(operation) || !focused.current) return;
 
       setIdentity(result.identity);
       setProject(currentProject);
       setMedia(items);
+      validatedOperation.current = operation;
       setReady(true);
 
     } catch (error) {
-      if (id !== requestId.current) return;
+      if (id !== requestId.current || !isCurrent(operation) || !focused.current) return;
 
       setIdentity(null);
       setProject(null);
@@ -142,30 +175,50 @@ export default function PortfolioMediaScreen({
       setMessage(getMediaError(error));
 
     } finally {
-      if (id === requestId.current) {
+      if (id === requestId.current && isCurrent(operation) && focused.current) {
         setLoading(false);
       }
     }
-  }, [projectId]);
+  }, [projectId, capture, isCurrent, verify]);
 
   useFocusEffect(
     useCallback(() => {
-      void refresh();
+      focused.current = true;
+
+      if (interactive) {
+        void refresh();
+      } else {
+        validatedOperation.current = null;
+        selectedOperation.current = null;
+        setReady(false);
+        setSelected(null);
+        setAltText('');
+        setCaption('');
+        setMedia([]);
+      }
 
       return () => {
+        focused.current = false;
         requestId.current++;
+        validatedOperation.current = null;
+        selectedOperation.current = null;
       };
-    }, [refresh])
+    }, [interactive, refresh])
   );
 
   function clearSelection() {
+    selectedOperation.current = null;
     setSelected(null);
     setAltText('');
     setCaption('');
   }
 
   async function chooseImage() {
+    const operation = validatedOperation.current;
+
     if (
+      !focused.current ||
+      !isCurrent(operation) ||
       operationLock.current ||
       !ready ||
       loading
@@ -179,13 +232,34 @@ export default function PortfolioMediaScreen({
     setSuccess(false);
 
     try {
-      const image = await selectImage();
+      await verify(operation);
+
+      if (
+        !focused.current ||
+        operation !== validatedOperation.current
+      ) return;
+
+      const image = await selectImage('portfolio');
+
+      await verify(operation);
+
+      if (
+        !focused.current ||
+        operation !== validatedOperation.current
+      ) return;
 
       if (image) {
+        selectedOperation.current = operation;
         setSelected(image);
       }
 
     } catch (error) {
+      if (
+        !focused.current ||
+        !isCurrent(operation) ||
+        operation !== validatedOperation.current
+      ) return;
+
       setMessage(getMediaError(error));
 
     } finally {
@@ -195,7 +269,12 @@ export default function PortfolioMediaScreen({
   }
 
   async function uploadSelectedImage() {
+    const operation = validatedOperation.current;
+
     if (
+      !focused.current ||
+      !isCurrent(operation) ||
+      selectedOperation.current !== operation ||
       !identity ||
       !project ||
       !selected ||
@@ -211,19 +290,43 @@ export default function PortfolioMediaScreen({
     setSuccess(false);
 
     try {
+      await verify(operation);
+
+      if (
+        !focused.current ||
+        operation !== validatedOperation.current ||
+        selectedOperation.current !== operation
+      ) return;
+
+      selectedOperation.current = null;
+
       await addPortfolioImage(
         identity.id,
         project.id,
         selected,
         altText,
-        caption
+        caption,
+        operation.scope
       );
+
+      await verify(operation);
+
+      if (
+        !focused.current ||
+        operation !== validatedOperation.current
+      ) return;
 
       clearSelection();
       setSuccess(true);
       setMessage('Image uploaded successfully.');
 
     } catch (error) {
+      if (
+        !focused.current ||
+        !isCurrent(operation) ||
+        operation !== validatedOperation.current
+      ) return;
+
       setMessage(getMediaError(error));
 
       // Require a new selection after an uncertain
@@ -232,17 +335,25 @@ export default function PortfolioMediaScreen({
       clearSelection();
 
     } finally {
-      await refresh();
-
-      operationLock.current = false;
-      setBusy(false);
+      try {
+        if (focused.current && capture()) {
+          await refresh();
+        }
+      } finally {
+        operationLock.current = false;
+        setBusy(false);
+      }
     }
   }
 
   async function performRemove(
-    item: PortfolioMediaItem
+    item: PortfolioMediaItem,
+    operation: ScreenOperation
   ) {
     if (
+      !focused.current ||
+      !isCurrent(operation) ||
+      operation !== validatedOperation.current ||
       operationLock.current ||
       !ready
     ) {
@@ -256,25 +367,59 @@ export default function PortfolioMediaScreen({
     setSuccess(false);
 
     try {
-      await removePortfolioImage(item);
+      await verify(operation);
+
+      if (
+        !focused.current ||
+        operation !== validatedOperation.current
+      ) return;
+
+      await removePortfolioImage(item, operation.scope);
+
+      await verify(operation);
+
+      if (
+        !focused.current ||
+        operation !== validatedOperation.current
+      ) return;
 
       setSuccess(true);
       setMessage('Image removed successfully.');
 
     } catch (error) {
+      if (
+        !focused.current ||
+        !isCurrent(operation) ||
+        operation !== validatedOperation.current
+      ) return;
+
       setMessage(getMediaError(error));
 
     } finally {
-      await refresh();
-
-      operationLock.current = false;
-      setBusy(false);
+      try {
+        if (focused.current && capture()) {
+          await refresh();
+        }
+      } finally {
+        operationLock.current = false;
+        setBusy(false);
+      }
     }
   }
 
   function confirmRemove(
     item: PortfolioMediaItem
   ) {
+    const operation = validatedOperation.current;
+
+    if (
+      !focused.current ||
+      !isCurrent(operation) ||
+      operationLock.current ||
+      !ready ||
+      loading
+    ) return;
+
     Alert.alert(
       'Remove image?',
       'Permanently remove this image from your project?',
@@ -287,14 +432,20 @@ export default function PortfolioMediaScreen({
           text: 'Remove',
           style: 'destructive',
           onPress: () =>
-            void performRemove(item),
+            void performRemove(item, operation),
         },
       ]
     );
   }
 
   function handleBack() {
-    if (operationLock.current) return;
+    const operation = capture();
+
+    if (
+      !focused.current ||
+      !operation ||
+      operationLock.current
+    ) return;
 
     if (!selected) {
       navigation.goBack();
@@ -312,14 +463,22 @@ export default function PortfolioMediaScreen({
         {
           text: 'Discard',
           style: 'destructive',
-          onPress: () => navigation.goBack(),
+          onPress: () => {
+            if (focused.current && isCurrent(operation)) {
+              navigation.goBack();
+            }
+          },
         },
       ]
     );
   }
 
   const disabled =
-    busy || loading || !ready;
+    busy ||
+    loading ||
+    !ready ||
+    !interactive ||
+    !isCurrent(validatedOperation.current);
 
   const publiclyVisible =
     identity?.status === 'published' &&

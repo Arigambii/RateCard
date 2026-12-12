@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import {
+  captureMediaSession,
+  assertMediaSession,
+  resolvePublicMediaUrls,
+} from '../lib/publicMediaResolver';
 
 type Props = {
   handle: string;
@@ -43,7 +48,7 @@ type SelectedImage = {
 
 const BUCKET = 'portfolio-media';
 
-const SIGNED_URL_EXPIRY = 300;
+
 const REFRESH_INTERVAL = 240000;
 
 export default function PublicPortfolio({
@@ -85,6 +90,8 @@ export default function PublicPortfolio({
       setError('');
 
       try {
+        const session = await captureMediaSession();
+
         const { data, error } = await supabase.rpc(
           'get_public_portfolio',
           {
@@ -94,56 +101,57 @@ export default function PublicPortfolio({
 
         if (error) throw error;
 
+        await assertMediaSession(session);
+
         if (!mounted) return;
 
-        const records =
-          (data || []) as PublicProject[];
+        if (!Array.isArray(data)) {
+          throw new Error('Invalid portfolio response.');
+        }
 
-        // Request signed URLs for registered images.
+        const records = data as PublicProject[];
+
+        function validPath(
+          project: PublicProject,
+          image: PortfolioMedia,
+        ): boolean {
+          if (typeof image.storage_path !== 'string') {
+            return false;
+          }
+
+          const parts = image.storage_path.split('/');
+
+          return parts.length === 3 &&
+            parts.every(part => Boolean(part)) &&
+            parts[1] === project.project_id;
+        }
+
+        const paths = records.flatMap(project =>
+          (Array.isArray(project.media) ? project.media : [])
+            .filter(image => validPath(project, image))
+            .map(image => image.storage_path)
+        );
+
+        const urls = await resolvePublicMediaUrls(
+          BUCKET,
+          paths,
+          session,
+        );
+
+        await assertMediaSession(session);
 
         const galleryProjects: GalleryProject[] =
-          await Promise.all(
-            records.map(async (project) => {
-              const media = Array.isArray(project.media)
-                ? project.media
-                : [];
-
-              const images: GalleryImage[] =
-                await Promise.all(
-                  media.map(async (image) => {
-                    try {
-                      const {
-                        data: signedData,
-                        error: signedError,
-                      } = await supabase.storage
-                        .from(BUCKET)
-                        .createSignedUrl(
-                          image.storage_path,
-                          SIGNED_URL_EXPIRY
-                        );
-
-                      return {
-                        ...image,
-                        signedUrl: signedError
-                          ? null
-                          : signedData?.signedUrl || null,
-                      };
-
-                    } catch {
-                      return {
-                        ...image,
-                        signedUrl: null,
-                      };
-                    }
-                  })
-                );
-
-              return {
-                ...project,
-                media: images,
-              };
-            })
-          );
+          records.map(project => ({
+            ...project,
+            media: (
+              Array.isArray(project.media) ? project.media : []
+            ).map(image => ({
+              ...image,
+              signedUrl: validPath(project, image)
+                ? urls.get(image.storage_path) ?? null
+                : null,
+            })),
+          }));
 
         if (!mounted) return;
 

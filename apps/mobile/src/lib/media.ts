@@ -1,8 +1,17 @@
-﻿import * as ImagePicker from 'expo-image-picker';
+import * as ImagePicker from 'expo-image-picker';
 import * as Crypto from 'expo-crypto';
 
 import { decode } from 'base64-arraybuffer';
-import { supabase } from './supabase';
+import {
+  assertSessionScope,
+  createScopedSupabase,
+  type SessionScope,
+} from './sessionScope';
+import { Platform } from 'react-native';
+import {
+  optimiseNativeImage,
+  type ImagePurpose,
+} from './imageOptimiser';
 
 export const MAX_FILE_SIZE = 10 * 1024 * 1024;
 export const MAX_PROJECT_IMAGES = 20;
@@ -98,8 +107,12 @@ function detectImageType(
   return null;
 }
 
-export async function selectImage():
-  Promise<SelectedImage | null> {
+export async function selectImage(
+  purpose: ImagePurpose = 'portfolio'
+): Promise<SelectedImage | null> {
+  const native =
+    Platform.OS === 'android' ||
+    Platform.OS === 'ios';
 
   const result =
     await ImagePicker.launchImageLibraryAsync({
@@ -107,7 +120,7 @@ export async function selectImage():
       allowsMultipleSelection: false,
       allowsEditing: false,
       quality: 1,
-      base64: true,
+      base64: !native,
       exif: false,
     });
 
@@ -117,7 +130,34 @@ export async function selectImage():
 
   const asset = result.assets[0];
 
-  if (!asset || !asset.base64) {
+  if (!asset) {
+    throw new Error('Unable to read the selected image.');
+  }
+
+  if (native) {
+    const image = await optimiseNativeImage(
+      {
+        uri: asset.uri,
+        fileName: asset.fileName || 'image',
+        width: asset.width,
+        height: asset.height,
+      },
+      purpose
+    );
+
+    return {
+      uri: asset.uri,
+      fileName: image.fileName,
+      contentType: image.contentType,
+      extension: image.extension,
+      width: image.width,
+      height: image.height,
+      size: image.outputBytes,
+      bytes: image.bytes,
+    };
+  }
+
+  if (!asset.base64) {
     throw new Error(
       'Unable to read the selected image.'
     );
@@ -258,6 +298,7 @@ export function createIdentityPath(
 }
 
 export async function uploadMedia(
+  scope: SessionScope,
   bucket: MediaBucket,
   storagePath: string,
   image: SelectedImage
@@ -265,24 +306,28 @@ export async function uploadMedia(
 
   if (
     image.bytes.byteLength === 0 ||
-    image.bytes.byteLength > MAX_FILE_SIZE
+    image.bytes.byteLength > MAX_FILE_SIZE ||
+    image.size !== image.bytes.byteLength
   ) {
     throw new Error('Invalid image size.');
   }
 
-  const detectedType =
-    detectImageType(image.bytes);
+  const detectedType = detectImageType(image.bytes);
 
   if (
     !detectedType ||
-    detectedType !== image.contentType
+    detectedType !== image.contentType ||
+    ALLOWED_TYPES[detectedType] !== image.extension ||
+    !storagePath.endsWith(`.${image.extension}`)
   ) {
-    throw new Error(
-      'Invalid image content type.'
-    );
+    throw new Error('Invalid image content type or extension.');
   }
 
-  const { error } = await supabase.storage
+  const client = createScopedSupabase(scope);
+
+  await assertSessionScope(scope);
+
+  const { error } = await client.storage
     .from(bucket)
     .upload(
       storagePath,
@@ -299,15 +344,34 @@ export async function uploadMedia(
 
 export async function createMediaSignedUrl(
   bucket: MediaBucket,
-  storagePath: string
+  storagePath: string,
+  expectedScope: SessionScope
 ): Promise<string | null> {
 
-  const { data, error } = await supabase.storage
+  const scope = Object.freeze({
+    userId: expectedScope.userId,
+    accessToken: expectedScope.accessToken,
+  });
+
+  if (
+    !['portfolio-media', 'identity-media'].includes(bucket) ||
+    !storagePath.trim()
+  ) {
+    throw new Error('Invalid media reference.');
+  }
+
+  await assertSessionScope(scope);
+
+  const client = createScopedSupabase(scope);
+
+  const { data, error } = await client.storage
     .from(bucket)
     .createSignedUrl(
       storagePath,
       SIGNED_URL_EXPIRY
     );
+
+  await assertSessionScope(scope);
 
   if (error) {
     return null;
@@ -317,13 +381,20 @@ export async function createMediaSignedUrl(
 }
 
 export async function removeStorageObject(
+  scope: SessionScope,
   bucket: MediaBucket,
   storagePath: string
 ): Promise<void> {
 
-  const { error } = await supabase.storage
+  const client = createScopedSupabase(scope);
+
+  await assertSessionScope(scope);
+
+  const { error } = await client.storage
     .from(bucket)
     .remove([storagePath]);
 
   if (error) throw error;
+
+  await assertSessionScope(scope);
 }

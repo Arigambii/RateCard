@@ -1,5 +1,8 @@
 'use client';
 
+import { optimiseImage } from '../lib/imageOptimiser';
+import { createBoundSupabase } from '../lib/supabase';
+
 import {
   useEffect,
   useRef,
@@ -8,6 +11,11 @@ import {
 } from 'react';
 
 import { supabase } from '../lib/supabase';
+import {
+  captureMediaSession,
+  assertMediaSession,
+  resolvePublicMediaUrls,
+} from '../lib/publicMediaResolver';
 
 type Props = {
   identityId: string;
@@ -34,7 +42,6 @@ const BUCKET = 'portfolio-media';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_IMAGES = 20;
-const SIGNED_URL_EXPIRY = 300;
 
 const ALLOWED_TYPES: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -101,6 +108,12 @@ export default function PortfolioMediaManager({
       setReady(false);
 
       try {
+        const session = await captureMediaSession();
+
+        if (!session) {
+          throw new Error('Please sign in again.');
+        }
+
         const { data, error } = await supabase
           .from('portfolio_media')
           .select('*')
@@ -113,24 +126,24 @@ export default function PortfolioMediaManager({
 
         const records = (data || []) as MediaRecord[];
 
-        const items: MediaItem[] = await Promise.all(
-          records.map(async (record) => {
-            const { data: signedData, error: signedError } =
-              await supabase.storage
-                .from(BUCKET)
-                .createSignedUrl(
-                  record.storage_path,
-                  SIGNED_URL_EXPIRY
-                );
+        await assertMediaSession(session);
 
-            return {
-              ...record,
-              signedUrl: signedError
-                ? null
-                : signedData?.signedUrl || null,
-            };
-          })
+        const valid = records.filter(
+          record => typeof record.storage_path === "string" && record.storage_path.startsWith(`${identityId}/${projectId}/`)
         );
+
+        const urls = await resolvePublicMediaUrls(
+          'portfolio-media',
+          valid.map(record => record.storage_path),
+          session,
+        );
+
+        await assertMediaSession(session);
+
+        const items: MediaItem[] = valid.map(record => ({
+          ...record,
+          signedUrl: urls.get(record.storage_path) ?? null,
+        }));
 
         if (!mounted) return;
 
@@ -305,10 +318,37 @@ export default function PortfolioMediaManager({
     let storagePath: string | null = null;
     let uploadCompleted = false;
     let registrationCompleted = false;
+    let uploadSession: Awaited<ReturnType<typeof captureMediaSession>> = null;
+    let uploadClient: ReturnType<typeof createBoundSupabase> | null = null;
 
     try {
+      uploadSession = await captureMediaSession();
+
+      if (!uploadSession) {
+        throw new Error('Authentication required.');
+      }
+
+      uploadClient = createBoundSupabase(
+        uploadSession.access_token
+      );
+
+      const result = await optimiseImage(
+        selectedFile,
+        'portfolio',
+      );
+
+      await assertMediaSession(uploadSession);
+
+      const uploadFile = result.file;
+
+      const outputError = validateFile(uploadFile);
+
+      if (outputError) {
+        throw new Error(outputError);
+      }
+
       const extension =
-        ALLOWED_TYPES[selectedFile.type];
+        ALLOWED_TYPES[uploadFile.type];
 
       const fileId = crypto.randomUUID();
 
@@ -318,13 +358,13 @@ export default function PortfolioMediaManager({
       // Upload the actual image to private storage.
 
       const { error: uploadError } =
-        await supabase.storage
+        await uploadClient.storage
           .from(BUCKET)
           .upload(
             storagePath,
-            selectedFile,
+            uploadFile,
             {
-              contentType: selectedFile.type,
+              contentType: uploadFile.type,
               cacheControl: '60',
               upsert: false,
             }
@@ -333,6 +373,8 @@ export default function PortfolioMediaManager({
       if (uploadError) throw uploadError;
 
       uploadCompleted = true;
+
+      await assertMediaSession(uploadSession);
 
       // Determine the next display position.
 
@@ -348,7 +390,7 @@ export default function PortfolioMediaManager({
       // Register the image in PostgreSQL.
 
       const { error: registrationError } =
-        await supabase.rpc(
+        await uploadClient.rpc(
           'register_portfolio_media',
           {
             p_project_id: projectId,
@@ -364,6 +406,8 @@ export default function PortfolioMediaManager({
       }
 
       registrationCompleted = true;
+
+      await assertMediaSession(uploadSession);
 
       clearSelection();
 
@@ -384,13 +428,15 @@ export default function PortfolioMediaManager({
         storagePath
       ) {
         try {
+          await assertMediaSession(uploadSession);
+
           // Check whether registration actually succeeded
           // before attempting to remove the stored object.
 
           const {
             data: existingRecord,
             error: verificationError,
-          } = await supabase
+          } = await uploadClient!
             .from('portfolio_media')
             .select('id')
             .eq('storage_path', storagePath)
@@ -401,8 +447,9 @@ export default function PortfolioMediaManager({
           }
 
           if (!existingRecord) {
+            await assertMediaSession(uploadSession);
             const { error: cleanupError } =
-              await supabase.storage
+              await uploadClient!.storage
                 .from(BUCKET)
                 .remove([storagePath]);
 
@@ -412,6 +459,7 @@ export default function PortfolioMediaManager({
           }
 
           if (existingRecord) {
+            await assertMediaSession(uploadSession);
             clearSelection();
 
             setRefreshKey(
