@@ -1,4 +1,9 @@
 import { supabase } from './supabase';
+import {
+  captureMediaSession,
+  assertMediaSession,
+  resolvePublicMediaUrls,
+} from './publicMediaResolver';
 
 export type DiscoveryCategory = {
   id: string;
@@ -47,6 +52,12 @@ export async function discoverProfessionals(
   offset = 0
 ): Promise<Professional[]> {
 
+  const session = await captureMediaSession();
+
+  if (!session) {
+    throw new Error('Please sign in again.');
+  }
+
   const { data, error } = await supabase.rpc(
     'discover_professionals',
     {
@@ -65,42 +76,40 @@ export async function discoverProfessionals(
 
   const professionals = data as Professional[];
 
-  return Promise.all(
-    professionals.map(async (person) => {
-      let avatarUrl: string | null = null;
+  await assertMediaSession(session);
 
-      if (
-        person.avatar_path &&
-        person.avatar_path.startsWith(
-          `${person.identity_id}/avatar/`
-        )
-      ) {
-        try {
-          const { data: signed, error: signError } =
-            await supabase.storage
-              .from('identity-media')
-              .createSignedUrl(
-                person.avatar_path,
-                300
-              );
+  function avatarPath(person: Professional): string | null {
+    const path = person.avatar_path;
 
-          if (!signError) {
-            avatarUrl = signed?.signedUrl ?? null;
-          }
-        } catch {
-          avatarUrl = null;
-        }
-      }
+    return typeof path === 'string' &&
+      path.startsWith(`${person.identity_id}/avatar/`)
+      ? path
+      : null;
+  }
 
-      return {
-        ...person,
-        categories: Array.isArray(person.categories)
-          ? person.categories
-          : [],
-        avatar_url: avatarUrl,
-      };
-    })
+  const paths = professionals
+    .map(avatarPath)
+    .filter((path): path is string => path !== null);
+
+  const urls = await resolvePublicMediaUrls(
+    'identity-media',
+    paths,
+    session,
   );
+
+  await assertMediaSession(session);
+
+  return professionals.map(person => {
+    const path = avatarPath(person);
+
+    return {
+      ...person,
+      categories: Array.isArray(person.categories)
+        ? person.categories
+        : [],
+      avatar_url: path ? urls.get(path) ?? null : null,
+    };
+  });
 }
 
 export function discoveryError(

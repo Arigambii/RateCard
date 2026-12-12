@@ -17,6 +17,11 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 
 import { supabase } from '../lib/supabase';
+import {
+  captureMediaSession,
+  assertMediaSession,
+  resolvePublicMediaUrls,
+} from '../lib/publicMediaResolver';
 import PublicPortfolio from './PublicPortfolio';
 import PublicExternalPlatforms from './PublicExternalPlatforms';
 import PublicProfileBackButton from './PublicProfileBackButton';
@@ -52,7 +57,7 @@ type PublicProfile = {
   categories: Category[];
 };
 
-const SIGNED_URL_EXPIRY = 300;
+
 const REFRESH_INTERVAL = 60000;
 
 // ==================================================
@@ -61,75 +66,49 @@ const REFRESH_INTERVAL = 60000;
 
 async function loadPublicIdentityMedia(
   handle: string,
-  identityId: string
+  identityId: string,
+  session: Awaited<ReturnType<typeof captureMediaSession>>,
 ): Promise<SignedIdentityMedia[]> {
-  try {
-    const { data, error } = await supabase.rpc(
-      'get_public_identity_media',
-      {
-        p_handle: handle,
-      }
-    );
+  await assertMediaSession(session);
 
-    if (error || !Array.isArray(data)) {
-      return [];
-    }
+  const { data, error } = await supabase.rpc(
+    'get_public_identity_media',
+    { p_handle: handle },
+  );
 
-    const records = (data as IdentityMedia[]).filter(
-      (item) =>
-        (
-          item.media_type === 'avatar' ||
-          item.media_type === 'cover'
-        ) &&
-        typeof item.storage_path === 'string' &&
-        item.storage_path.startsWith(
-          `${identityId}/${item.media_type}/`
-        )
-    );
+  if (error) throw error;
 
-    const images = await Promise.all(
-      records.map(
-        async (
-          item
-        ): Promise<SignedIdentityMedia | null> => {
-          try {
-            const {
-              data: signed,
-              error: signError,
-            } = await supabase.storage
-              .from('identity-media')
-              .createSignedUrl(
-                item.storage_path,
-                SIGNED_URL_EXPIRY
-              );
+  await assertMediaSession(session);
 
-            if (
-              signError ||
-              !signed?.signedUrl
-            ) {
-              return null;
-            }
-
-            return {
-              ...item,
-              signedUrl: signed.signedUrl,
-            };
-
-          } catch {
-            return null;
-          }
-        }
-      )
-    );
-
-    return images.filter(
-      (item): item is SignedIdentityMedia =>
-        item !== null
-    );
-
-  } catch {
-    return [];
+  if (!Array.isArray(data)) {
+    throw new Error('Invalid identity media response.');
   }
+
+  const records = (data as IdentityMedia[]).filter(
+    item =>
+      (item.media_type === 'avatar' ||
+        item.media_type === 'cover') &&
+      typeof item.storage_path === 'string' &&
+      item.storage_path.startsWith(
+        `${identityId}/${item.media_type}/`
+      )
+  );
+
+  const urls = await resolvePublicMediaUrls(
+    'identity-media',
+    records.map(item => item.storage_path),
+    session,
+  );
+
+  await assertMediaSession(session);
+
+  return records.flatMap(item => {
+    const signedUrl = urls.get(item.storage_path);
+
+    return signedUrl
+      ? [{ ...item, signedUrl }]
+      : [];
+  });
 }
 
 // ==================================================
@@ -194,6 +173,8 @@ export default function ProfessionalProfile({
       setError('');
 
       try {
+        const session = await captureMediaSession();
+
         const { data, error } =
           await supabase.rpc(
             'get_public_profile',
@@ -203,6 +184,8 @@ export default function ProfessionalProfile({
           );
 
         if (error) throw error;
+
+        await assertMediaSession(session);
 
         if (!mounted) return;
 
@@ -220,8 +203,11 @@ export default function ProfessionalProfile({
         const images =
           await loadPublicIdentityMedia(
             handle,
-            record.identity_id
+            record.identity_id,
+            session,
           );
+
+        await assertMediaSession(session);
 
         if (!mounted) return;
 

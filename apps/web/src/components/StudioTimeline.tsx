@@ -4,6 +4,7 @@ import ReportLink from './ReportLink';
 
 
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -12,6 +13,12 @@ import {
 import Link from 'next/link';
 
 import { supabase } from '../lib/supabase';
+
+import {
+  classifySessionTransition,
+  sameSession,
+  type SessionIdentity,
+} from '../lib/sessionLifecycle';
 import VerificationBadge from './VerificationBadge';
 import StudioComposer from './StudioComposer';
 import StudioMedia from './StudioMedia';
@@ -19,6 +26,7 @@ import StudioEngagement from './StudioEngagement';
 
 import {
   getTimeline,
+  revalidateStudioTimeline,
   initials,
   studioError,
   audienceLabels,
@@ -143,10 +151,7 @@ function TimelineEntry({
 
 export default function StudioTimeline() {
   const [feed, setFeed] = useState<Feed>('explore');
-
-  const [posts, setPosts] =
-    useState<TimelinePost[]>([]);
-
+  const [posts, setPosts] = useState<TimelinePost[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [hasMore, setHasMore] = useState(false);
@@ -155,44 +160,168 @@ export default function StudioTimeline() {
   const [composerReady, setComposerReady] = useState(false);
   const [notice, setNotice] = useState('');
 
+  const [timelineConcealed, setTimelineConcealed] =
+    useState(true);
+
   const generation = useRef(0);
   const mounted = useRef(false);
   const loadingMore = useRef(false);
+  const concealed = useRef(true);
+
+  const retainedPosts = useRef<TimelinePost[]>([]);
+  const retainedHasMore = useRef(false);
+  const validatedSession = useRef<SessionIdentity>(null);
+
+  const refreshMode = useRef<'initial' | 'revalidate'>(
+    'initial'
+  );
+
+  function isHidden() {
+    return document.visibilityState === 'hidden';
+  }
+
+  const concealTimeline = useCallback(() => {
+    concealed.current = true;
+    validatedSession.current = null;
+    setTimelineConcealed(true);
+  }, []);
+
+  function revealTimeline() {
+    concealed.current = false;
+    setTimelineConcealed(false);
+  }
+
+  function replacePosts(next: TimelinePost[]) {
+    retainedPosts.current = next;
+    setPosts(next);
+  }
+
+  function updateHasMore(next: boolean) {
+    retainedHasMore.current = next;
+    setHasMore(next);
+  }
+
+  const requestRefresh = useCallback((
+    mode: 'initial' | 'revalidate' = 'revalidate'
+  ) => {
+    generation.current += 1;
+    concealTimeline();
+    refreshMode.current = mode;
+    setLoading(true);
+    setRevision((old) => old + 1);
+  }, [concealTimeline]);
 
   useEffect(() => {
     mounted.current = true;
 
+    let observedSession: SessionIdentity = null;
+    let timer: number | undefined;
+
+    function scheduleRefresh() {
+      window.clearTimeout(timer);
+
+      if (isHidden()) return;
+
+      timer = window.setTimeout(() => {
+        if (!mounted.current || isHidden()) return;
+
+        requestRefresh(
+          retainedPosts.current.length
+            ? 'revalidate'
+            : 'initial'
+        );
+      }, 50);
+    }
+
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'INITIAL_SESSION') return;
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      const transition = classifySessionTransition(
+        observedSession,
+        session,
+        event,
+      );
+
+      observedSession =
+        event === 'SIGNED_OUT' ? null : session;
+
+      if (
+        transition === 'initial' ||
+        (
+          transition === 'unchanged' &&
+          event === 'SIGNED_IN'
+        )
+      ) return;
 
       generation.current += 1;
-      setPosts([]);
-      setNotice('');
-      setComposerReady(false);
+      concealTimeline();
+
+      if (
+        transition === 'account-changed' ||
+        transition === 'signed-out'
+      ) {
+        replacePosts([]);
+        updateHasMore(false);
+        setNotice('');
+        setComposerReady(false);
+        setAuthKey((old) => old + 1);
+        refreshMode.current = 'initial';
+      }
+
       setLoading(true);
-      setAuthKey((old) => old + 1);
-      setRevision((old) => old + 1);
+      scheduleRefresh();
     });
+
+    function onVisibilityChange() {
+      generation.current += 1;
+      concealTimeline();
+      window.clearTimeout(timer);
+
+      if (isHidden()) {
+        setLoading(true);
+        return;
+      }
+
+      scheduleRefresh();
+    }
+
+    document.addEventListener(
+      'visibilitychange',
+      onVisibilityChange
+    );
 
     return () => {
       mounted.current = false;
       generation.current += 1;
+      validatedSession.current = null;
+
+      window.clearTimeout(timer);
       subscription.unsubscribe();
+
+      document.removeEventListener(
+        'visibilitychange',
+        onVisibilityChange
+      );
     };
-  }, []);
+  }, [concealTimeline, requestRefresh]);
 
   useEffect(() => {
     const current = ++generation.current;
-
     let active = true;
 
     async function load() {
+      if (!active || isHidden()) return;
+
+      concealTimeline();
       setLoading(true);
-      setPosts([]);
       setError('');
-      setHasMore(false);
+
+      const previous = retainedPosts.current;
+      const previousHasMore = retainedHasMore.current;
+
+      const revalidating =
+        refreshMode.current === 'revalidate' &&
+        previous.length > 0;
 
       try {
         const {
@@ -208,7 +337,12 @@ export default function StudioTimeline() {
           );
         }
 
-        const data = await getTimeline(feed);
+        const data = revalidating
+          ? await revalidateStudioTimeline(
+              feed,
+              previous.map((post) => post.post_id)
+            )
+          : await getTimeline(feed);
 
         const {
           data: { session: latest },
@@ -219,22 +353,34 @@ export default function StudioTimeline() {
 
         if (
           !active ||
+          !mounted.current ||
+          isHidden() ||
           current !== generation.current ||
-          session.user.id !== latest?.user.id ||
-          session.access_token !== latest?.access_token
+          !sameSession(session, latest)
         ) return;
 
-        setPosts(data);
-        setHasMore(data.length === PAGE_SIZE);
+        replacePosts(data);
+
+        updateHasMore(
+          revalidating && data.length > 0
+            ? previousHasMore
+            : !revalidating && data.length === PAGE_SIZE
+        );
+
+        validatedSession.current = {
+          user: { id: session.user.id },
+          access_token: session.access_token,
+        };
+
         setComposerReady(true);
+        revealTimeline();
 
       } catch (failure) {
         if (
           active &&
           current === generation.current
         ) {
-          setPosts([]);
-          setComposerReady(false);
+          concealTimeline();
           setError(studioError(failure));
         }
       } finally {
@@ -255,105 +401,95 @@ export default function StudioTimeline() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [feed, revision]);
-
-  useEffect(() => {
-    function refresh() {
-      generation.current += 1;
-      setPosts([]);
-      setLoading(true);
-      setRevision((old) => old + 1);
-    }
-
-    function onVisibilityChange() {
-      if (document.visibilityState === 'hidden') {
-        generation.current += 1;
-        setPosts([]);
-        setLoading(true);
-      } else {
-        refresh();
-      }
-    }
-
-
-
-    window.addEventListener('focus', refresh);
-
-    document.addEventListener(
-      'visibilitychange',
-      onVisibilityChange
-    );
-
-    return () => {
-
-      window.removeEventListener('focus', refresh);
-
-      document.removeEventListener(
-        'visibilitychange',
-        onVisibilityChange
-      );
-    };
-  }, []);
+  }, [feed, revision, concealTimeline]);
 
   function changeFeed(next: Feed) {
     if (next === feed) return;
 
     generation.current += 1;
+    concealTimeline();
 
-    setPosts([]);
+    replacePosts([]);
+    updateHasMore(false);
+
+    refreshMode.current = 'initial';
+
     setLoading(true);
-    setHasMore(false);
     setFeed(next);
   }
 
   async function loadMore() {
+    const expected = validatedSession.current;
+
     if (
       loadingMore.current ||
       loading ||
-      !hasMore ||
-      !posts.length
+      concealed.current ||
+      isHidden() ||
+      !expected ||
+      !retainedHasMore.current ||
+      !retainedPosts.current.length
     ) return;
 
     loadingMore.current = true;
 
     const current = generation.current;
+    const previous = retainedPosts.current;
+    const cursor = previous[previous.length - 1];
 
     setLoading(true);
     setError('');
 
     try {
-      const data = await getTimeline(
-        feed,
-        posts[posts.length - 1]
-      );
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError) throw sessionError;
 
       if (
         !mounted.current ||
-        current !== generation.current
+        current !== generation.current ||
+        concealed.current ||
+        isHidden() ||
+        !sameSession(expected, session)
       ) return;
 
-      setPosts((old) => {
-        const known = new Set(
-          old.map((post) => post.post_id)
-        );
+      const data = await getTimeline(feed, cursor);
 
-        return [
-          ...old,
-          ...data.filter(
-            (post) => !known.has(post.post_id)
-          ),
-        ];
-      });
+      const {
+        data: { session: latest },
+        error: latestError,
+      } = await supabase.auth.getSession();
 
-      setHasMore(data.length === PAGE_SIZE);
+      if (latestError) throw latestError;
+
+      if (
+        !mounted.current ||
+        current !== generation.current ||
+        concealed.current ||
+        isHidden() ||
+        !sameSession(expected, latest)
+      ) return;
+
+      const known = new Set(
+        retainedPosts.current.map((post) => post.post_id)
+      );
+
+      replacePosts([
+        ...retainedPosts.current,
+        ...data.filter((post) => !known.has(post.post_id)),
+      ]);
+
+      updateHasMore(data.length === PAGE_SIZE);
 
     } catch (failure) {
       if (
         mounted.current &&
         current === generation.current
       ) {
-        setPosts([]);
-        setHasMore(false);
+        concealTimeline();
         setError(studioError(failure));
       }
     } finally {
@@ -417,16 +553,22 @@ export default function StudioTimeline() {
           type="button"
           className={styles.textButton}
           disabled={loading}
-          onClick={() => {
-            generation.current += 1;
-            setRevision((old) => old + 1);
-          }}
+          onClick={() => requestRefresh('initial')}
         >
           Refresh feed
         </button>
       </div>
 
       {composerReady && (
+        <div
+          inert={timelineConcealed}
+          aria-hidden={timelineConcealed}
+          style={{
+            visibility: timelineConcealed
+              ? 'hidden'
+              : undefined,
+          }}
+        >
         <StudioComposer
           key={authKey}
           onComplete={(post) => {
@@ -443,9 +585,10 @@ export default function StudioTimeline() {
               changeFeed('following');
             }
 
-            setRevision((old) => old + 1);
+            requestRefresh('initial');
           }}
         />
+        </div>
       )}
 
       {notice && (
@@ -478,7 +621,11 @@ export default function StudioTimeline() {
           <button
             className={styles.textButton}
             onClick={() =>
-              setRevision((old) => old + 1)
+              requestRefresh(
+                retainedPosts.current.length
+                  ? 'revalidate'
+                  : 'initial'
+              )
             }
           >
             Retry
@@ -486,7 +633,7 @@ export default function StudioTimeline() {
         </div>
       )}
 
-      {!loading && !error && posts.length === 0 && (
+      {!timelineConcealed && !loading && !error && posts.length === 0 && (
         <section className={styles.empty}>
           <h3>
             {feed === 'following'
@@ -509,12 +656,23 @@ export default function StudioTimeline() {
         </section>
       )}
 
-      {posts.map((post) => (
-        <TimelineEntry
-          key={post.post_id}
-          post={post}
-        />
-      ))}
+      <div
+        inert={timelineConcealed}
+        aria-hidden={timelineConcealed}
+        aria-busy={loading}
+        style={{
+          visibility: timelineConcealed
+            ? 'hidden'
+            : undefined,
+        }}
+      >
+        {posts.map((post) => (
+          <TimelineEntry
+            key={post.post_id}
+            post={post}
+          />
+        ))}
+      </div>
 
       {loading && (
         <p
@@ -525,7 +683,7 @@ export default function StudioTimeline() {
         </p>
       )}
 
-      {!loading && hasMore && (
+      {!timelineConcealed && !loading && hasMore && (
         <div className={styles.loadMore}>
           <button
             className={styles.secondary}

@@ -1,4 +1,6 @@
 import { supabase } from './supabase';
+import { resolveMediaUrls } from './mediaResolver';
+import { sameSession } from './sessionLifecycle';
 
 export type MyProfile = {
   identity_id: string;
@@ -24,13 +26,48 @@ export async function getMyProfessionalProfile():
   Promise<MyProfile | null> {
 
   const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+    data: { session },
+    error: sessionError,
+  } = await supabase.auth.getSession();
 
-  if (authError || !user) {
+  if (sessionError || !session) {
     throw new Error('Please sign in again.');
   }
+
+  const expectedSession = {
+    user: { id: session.user.id },
+    access_token: session.access_token,
+  };
+
+  async function assertSession() {
+    const {
+      data: { session: latest },
+      error,
+    } = await supabase.auth.getSession();
+
+    if (error) throw error;
+
+    if (!sameSession(expectedSession, latest)) {
+      throw new Error('Session changed during profile retrieval.');
+    }
+  }
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser(
+    expectedSession.access_token
+  );
+
+  if (
+    authError ||
+    !user ||
+    user.id !== expectedSession.user.id
+  ) {
+    throw new Error('Please sign in again.');
+  }
+
+  await assertSession();
 
   const {
     data: account,
@@ -40,6 +77,8 @@ export async function getMyProfessionalProfile():
     .select('id, status')
     .eq('auth_subject', user.id)
     .single();
+
+  await assertSession();
 
   if (accountError) throw accountError;
 
@@ -57,6 +96,8 @@ export async function getMyProfessionalProfile():
     )
     .eq('user_id', account.id)
     .maybeSingle();
+
+  await assertSession();
 
   if (profileError) throw profileError;
 
@@ -88,6 +129,8 @@ export async function getMyProfessionalProfile():
       .eq('identity_id', identityId),
   ]);
 
+  await assertSession();
+
   if (identityResult.error) {
     throw identityResult.error;
   }
@@ -115,42 +158,51 @@ export async function getMyProfessionalProfile():
       .in('id', categoryIds)
       .order('name');
 
+    await assertSession();
+
     if (error) throw error;
 
     categories = data ?? [];
   }
 
-  async function signMedia(
+  function getMediaPath(
     type: 'avatar' | 'cover'
-  ): Promise<string | null> {
-
+  ): string | null {
     const record = mediaResult.data?.find(
       (item) =>
         item.media_type === type &&
+        typeof item.storage_path === 'string' &&
         item.storage_path.startsWith(
           `${identityId}/${type}/`
         )
     );
 
-    if (!record) return null;
-
-    const { data, error } = await supabase.storage
-      .from('identity-media')
-      .createSignedUrl(
-        record.storage_path,
-        300
-      );
-
-    return error
-      ? null
-      : data?.signedUrl ?? null;
+    return record?.storage_path ?? null;
   }
 
-  const [avatarUrl, coverUrl] =
-    await Promise.all([
-      signMedia('avatar'),
-      signMedia('cover'),
-    ]);
+  const avatarPath = getMediaPath('avatar');
+  const coverPath = getMediaPath('cover');
+
+  const paths = [avatarPath, coverPath].filter(
+    (path): path is string => path !== null
+  );
+
+  await assertSession();
+
+  const resolved = await resolveMediaUrls(
+    'identity-media',
+    paths
+  );
+
+  await assertSession();
+
+  const avatarUrl = avatarPath
+    ? resolved.get(avatarPath) ?? null
+    : null;
+
+  const coverUrl = coverPath
+    ? resolved.get(coverPath) ?? null
+    : null;
 
   return {
     identity_id: identity.id,

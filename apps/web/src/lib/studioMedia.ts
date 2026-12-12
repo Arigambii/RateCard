@@ -1,9 +1,15 @@
-import { supabase } from './supabase';
+import { supabase, createBoundSupabase } from './supabase';
+import { optimiseImage } from './imageOptimiser';
+import {
+  assertMediaSession,
+  resolvePublicMediaUrls,
+} from './publicMediaResolver';
+
+import type { SessionIdentity } from './sessionLifecycle';
 
 import {
   type OwnerPost,
   type PostInput,
-  setPostStatus,
 } from './studio';
 
 export type MediaType =
@@ -47,6 +53,7 @@ export type UploadProgress = {
   total: number;
   filename: string;
   stage:
+    | 'optimising'
     | 'reserving'
     | 'uploading'
     | 'finalizing'
@@ -230,35 +237,67 @@ export async function getPostMedia(
   return data;
 }
 
-export async function signStudioMedia(
-  record: MediaRecord
-): Promise<string | null> {
-
-  const parts =
-    record.storage_path.split('/');
-
-  if (
-    parts.length !== 3 ||
-    parts[1] !== record.post_id ||
-    !parts[2].startsWith(
-      `${record.media_id}.`
-    )
-  ) {
-    return null;
+function validMediaPath(record: MediaRecord): boolean {
+  if (typeof record.storage_path !== 'string') {
+    return false;
   }
 
-  const { data, error } =
-    await supabase.storage
-      .from(BUCKET)
-      .createSignedUrl(
-        record.storage_path,
-        300
-      );
+  const parts = record.storage_path.split('/');
 
-  return error
-    ? null
-    : data?.signedUrl ?? null;
+  return (
+    parts.length === 3 &&
+    parts[1] === record.post_id &&
+    parts[2].startsWith(`${record.media_id}.`)
+  );
 }
+
+export async function resolveStudioMedia(
+  records: MediaRecord[],
+  expectedSession: SessionIdentity,
+): Promise<(MediaRecord & { signedUrl: string })[]> {
+  const session = expectedSession
+    ? {
+        user: { id: expectedSession.user.id },
+        access_token: expectedSession.access_token,
+      }
+    : null;
+
+  const valid = records.filter(validMediaPath);
+
+  await assertMediaSession(session);
+
+  const urls = await resolvePublicMediaUrls(
+    BUCKET,
+    valid.map(record => record.storage_path),
+    session,
+  );
+
+  await assertMediaSession(session);
+
+  return valid.flatMap(record => {
+    const signedUrl = urls.get(record.storage_path);
+
+    return signedUrl
+      ? [{ ...record, signedUrl }]
+      : [];
+  });
+}
+
+export async function signStudioMedia(
+  record: MediaRecord,
+): Promise<string | null> {
+  const { data, error } = await supabase.auth.getSession();
+
+  if (error) throw error;
+
+  const resolved = await resolveStudioMedia(
+    [record],
+    data.session,
+  );
+
+  return resolved[0]?.signedUrl ?? null;
+}
+
 
 export async function saveMediaPost(
   input: PostInput,
@@ -310,24 +349,73 @@ export async function saveMediaPost(
     throw new Error('Sign in again.');
   }
 
-  const userId = session.user.id;
+  const expectedSession = {
+    user: { id: session.user.id },
+    access_token: session.access_token,
+  };
+
+  const uploadClient = createBoundSupabase(
+    expectedSession.access_token
+  );
 
   async function checkSession() {
-
-    const {
-      data: { session: latest },
-      error,
-    } = await supabase.auth.getSession();
-
-    if (
-      error ||
-      latest?.user.id !== userId
-    ) {
-      throw new Error(
-        'Your session changed. Reopen your draft.'
-      );
-    }
+    await assertMediaSession(expectedSession);
   }
+
+  async function uploadRpc<T>(
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<T> {
+    await checkSession();
+
+    const { data, error } =
+      await uploadClient.rpc(name, args);
+
+    if (error) throw error;
+
+    return data as T;
+  }
+
+  // Optimise images before creating drafts
+  // or reserving storage.
+
+  const preparedAttachments: AttachmentInput[] = [];
+
+  for (let index = 0; index < attachments.length; index += 1) {
+    await checkSession();
+
+    const attachment = attachments[index];
+
+    if (mediaType(attachment.file) !== 'image') {
+      preparedAttachments.push(attachment);
+      continue;
+    }
+
+    onProgress?.({
+      completed: 0,
+      total: attachments.length,
+      filename: attachment.file.name,
+      stage: 'optimising',
+    });
+
+    const result = await optimiseImage(
+      attachment.file,
+      'studio',
+    );
+
+    await checkSession();
+
+    preparedAttachments.push({
+      ...attachment,
+      file: result.file,
+    });
+  }
+
+  validateAttachments(preparedAttachments);
+
+  await checkSession();
+
+  attachments = preparedAttachments;
 
   let draft: OwnerPost | null =
     existing ?? null;
@@ -336,7 +424,7 @@ export async function saveMediaPost(
 
     await checkSession();
 
-    draft = await rpc<OwnerPost>(
+    draft = await uploadRpc<OwnerPost>(
       'save_studio_post',
       {
         p_body: input.body.trim(),
@@ -349,7 +437,16 @@ export async function saveMediaPost(
     );
 
     const existingMedia =
-      await getOwnerMedia(draft.id);
+      await uploadRpc<OwnerMedia[]>(
+        'get_my_studio_media',
+        { p_post_id: draft.id },
+      );
+
+    await checkSession();
+
+    if (!Array.isArray(existingMedia)) {
+      throw new Error('Invalid attachment response.');
+    }
 
     if (
       existingMedia.length +
@@ -390,7 +487,7 @@ export async function saveMediaPost(
         stage: 'reserving',
       });
 
-      const reserved: Reservation = await rpc<Reservation>(
+      const reserved: Reservation = await uploadRpc<Reservation>(
           'reserve_studio_media',
           {
             p_post_id: draft.id,
@@ -430,7 +527,7 @@ export async function saveMediaPost(
         });
 
         const { error: uploadError } =
-          await supabase.storage
+          await uploadClient.storage
             .from(BUCKET)
             .upload(
               reserved.media.storage_path,
@@ -452,7 +549,7 @@ export async function saveMediaPost(
           stage: 'finalizing',
         });
 
-        const finalized: Reservation = await rpc<Reservation>(
+        const finalized: Reservation = await uploadRpc<Reservation>(
             'finalize_studio_media',
             {
               p_post_id: draft.id,
@@ -479,10 +576,21 @@ export async function saveMediaPost(
 
           await checkSession();
 
-          draft = await removeMedia(
-            draft,
-            reserved.media.id
+          const removed = await uploadRpc<{
+            post_version: number;
+          }>(
+            'remove_studio_media',
+            {
+              p_post_id: draft.id,
+              p_expected_version: draft.version,
+              p_media_id: reserved.media.id,
+            },
           );
+
+          draft = {
+            ...draft,
+            version: removed.post_version,
+          };
 
         } catch {
           // Owner can recover pending
@@ -491,6 +599,8 @@ export async function saveMediaPost(
 
         throw failure;
       }
+
+      await checkSession();
 
       onProgress?.({
         ...progress,
@@ -510,9 +620,13 @@ export async function saveMediaPost(
         stage: 'publishing',
       });
 
-      draft = await setPostStatus(
-        draft,
-        'published'
+      draft = await uploadRpc<OwnerPost>(
+        'set_studio_post_status',
+        {
+          p_post_id: draft.id,
+          p_expected_version: draft.version,
+          p_status: 'published',
+        },
       );
     }
 

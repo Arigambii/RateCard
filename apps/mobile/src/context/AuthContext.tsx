@@ -8,8 +8,17 @@ import {
 } from 'react';
 
 import { AppState } from 'react-native';
+import {
+  transitionWorkspaceLifecycle,
+  invalidateWorkspaceEligibility,
+  canInteractWithWorkspace,
+} from '../lib/workspaceLifecycle';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import {
+  assertSessionScope,
+  createScopedSupabase,
+} from '../lib/sessionScope';
 
 export type AccountStatus =
   | 'active'
@@ -40,6 +49,8 @@ type AuthContextValue = {
   checkingEligibility: boolean;
   previouslyVerifiedActive: boolean;
   eligible: boolean;
+  applicationActive: boolean;
+  workspaceInteractive: boolean;
   error: string | null;
   eligibilityError: string | null;
   refreshEligibility: () => void;
@@ -78,10 +89,15 @@ export function AuthProvider({
   const [eligibility, setEligibility] =
     useState<Eligibility | null>(null);
 
-  const [revision, setRevision] = useState(0);
+  const [lifecycle, setLifecycle] = useState(() => ({
+    applicationActive: AppState.currentState === 'active',
+    revision: 0,
+  }));
+
+  const { applicationActive, revision } = lifecycle;
 
   const refreshEligibility = useCallback(() => {
-    setRevision(previous => previous + 1);
+    setLifecycle(invalidateWorkspaceEligibility);
   }, []);
 
   useEffect(() => {
@@ -138,20 +154,29 @@ export function AuthProvider({
   const subject = session?.user.id;
   const token = session?.access_token;
 
-  // Revalidate after returning to the foreground.
+  // Foreground visibility and eligibility invalidation
+  // must occur within the same state transition.
 
   useEffect(() => {
+    function updateApplicationState(active: boolean) {
+      setLifecycle(previous =>
+        transitionWorkspaceLifecycle(previous, active)
+      );
+    }
+
     const subscription = AppState.addEventListener(
       'change',
       state => {
-        if (state === 'active') {
-          refreshEligibility();
-        }
+        updateApplicationState(state === 'active');
       }
     );
 
+    updateApplicationState(
+      AppState.currentState === 'active'
+    );
+
     return () => subscription.remove();
-  }, [refreshEligibility]);
+  }, []);
 
   // Retrieve account eligibility outside the auth callback.
 
@@ -181,8 +206,23 @@ export function AuthProvider({
         timestamp: new Date().toISOString(),
       });
       try {
+        const scope = Object.freeze({
+          userId: authSubject,
+          accessToken,
+        });
+
+        await assertSessionScope(scope);
+
+        if (cancelled) return;
+
+        if (controller.signal.aborted) {
+          throw new Error('Account verification timed out.');
+        }
+
+        const client = createScopedSupabase(scope);
+
         const { data, error: accountError } =
-          await supabase
+          await client
             .from('users')
             .select('id, status, created_at')
             .eq('auth_subject', authSubject)
@@ -194,6 +234,14 @@ export function AuthProvider({
           error: accountError?.message,
           code: accountError?.code,
         });
+
+        await assertSessionScope(scope);
+
+        if (cancelled) return;
+
+        if (controller.signal.aborted) {
+          throw new Error('Account verification timed out.');
+        }
 
         if (accountError) throw accountError;
 
@@ -286,6 +334,9 @@ export function AuthProvider({
     !checkingEligibility &&
     accountStatus === 'active';
 
+  const workspaceInteractive =
+    canInteractWithWorkspace(applicationActive, eligible);
+
   async function signOut(): Promise<void> {
     const { error: signOutError } =
       await supabase.auth.signOut({
@@ -311,6 +362,8 @@ export function AuthProvider({
         checkingEligibility,
         previouslyVerifiedActive,
         eligible,
+        applicationActive,
+        workspaceInteractive,
         error,
         eligibilityError:
           currentEligibility?.error ?? null,
