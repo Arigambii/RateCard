@@ -11,6 +11,11 @@ import {
 import Link from 'next/link';
 
 import { supabase } from '../lib/supabase';
+import {
+  assertMutationSession,
+  sessionMutation,
+  type MutationSession,
+} from '../lib/sessionMutation';
 
 import {
   getMyProfessionalProfile,
@@ -45,6 +50,8 @@ import styles from './Studio.module.css';
 
 type Props = {
   existing?: OwnerPost;
+  expectedSession?: MutationSession;
+  compact?: boolean;
   onComplete: (post: OwnerPost) => void;
   onCancel?: () => void;
 };
@@ -118,6 +125,8 @@ function AttachmentPreview({
 
 export default function StudioComposer({
   existing,
+  expectedSession,
+  compact = false,
   onComplete,
   onCancel,
 }: Props) {
@@ -150,6 +159,10 @@ export default function StudioComposer({
   const [displayName, setDisplayName] =
     useState('');
 
+  const [expanded, setExpanded] = useState(!compact);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const focusRequested = useRef(false);
+
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -170,8 +183,52 @@ export default function StudioComposer({
   const operation = useRef(false);
   const mounted = useRef(false);
   const actor = useRef<string | null>(null);
+  const boundSession = useRef<MutationSession | null>(null);
 
   const existingId = existing?.id;
+
+  function openComposer() {
+    focusRequested.current = true;
+    setExpanded(true);
+  }
+
+  useEffect(() => {
+    if (!compact) return;
+
+    function open() {
+      focusRequested.current = true;
+      setExpanded(true);
+    }
+
+    function checkHash() {
+      if (window.location.hash === '#compose') {
+        open();
+        window.history.replaceState(
+          window.history.state,
+          '',
+          window.location.pathname + window.location.search
+        );
+      }
+    }
+
+    const timer = window.setTimeout(checkHash, 0);
+
+    window.addEventListener('ratecard:compose', open);
+    window.addEventListener('hashchange', checkHash);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('ratecard:compose', open);
+      window.removeEventListener('hashchange', checkHash);
+    };
+  }, [compact]);
+
+  useEffect(() => {
+    if (expanded && ready && focusRequested.current) {
+      focusRequested.current = false;
+      textareaRef.current?.focus({ preventScroll: true });
+    }
+  }, [expanded, ready]);
 
   useEffect(() => {
     let active = true;
@@ -189,8 +246,21 @@ export default function StudioComposer({
           throw new Error('Sign in again.');
         }
 
+        const captured: MutationSession = {
+          user: { id: session.user.id },
+          access_token: session.access_token,
+        };
+
+        if (expectedSession) {
+          await assertMutationSession(expectedSession);
+        }
+
+        await assertMutationSession(captured);
+
         const profile =
           await getMyProfessionalProfile();
+
+        await assertMutationSession(captured);
 
         if (!profile) {
           throw new Error(
@@ -208,9 +278,17 @@ export default function StudioComposer({
 
         if (
           !active ||
-          session.user.id !== latest?.user.id
+          session.user.id !== latest?.user.id ||
+          session.access_token !== latest?.access_token
         ) return;
 
+        if (expectedSession) {
+          await assertMutationSession(expectedSession);
+        }
+
+        if (!active) return;
+
+        boundSession.current = captured;
         actor.current = session.user.id;
 
         setDisplayName(profile.display_name);
@@ -240,11 +318,19 @@ export default function StudioComposer({
           !session ||
           (
             actor.current &&
-            session.user.id !== actor.current
+            (
+              session.user.id !== actor.current ||
+              (
+                existingId &&
+                session.access_token !==
+                  boundSession.current?.access_token
+              )
+            )
           )
         ) {
           active = false;
           actor.current = null;
+          boundSession.current = null;
           setReady(false);
           setAvatar(null);
           setDisplayName('');
@@ -262,12 +348,13 @@ export default function StudioComposer({
       active = false;
       mounted.current = false;
       actor.current = null;
+      boundSession.current = null;
 
       subscription.unsubscribe();
       window.clearTimeout(timer);
     };
 
-  }, [existingId]);
+  }, [existingId, expectedSession]);
 
   async function checkActor() {
     const {
@@ -284,6 +371,24 @@ export default function StudioComposer({
       throw new Error(
         'Your session changed. Reopen the composer.'
       );
+    }
+
+    if (existingId) {
+      const captured = boundSession.current;
+
+      if (!captured) {
+        throw new Error('Editor session unavailable.');
+      }
+
+      await assertMutationSession(captured);
+
+      if (expectedSession) {
+        await assertMutationSession(expectedSession);
+      }
+
+      if (!mounted.current || boundSession.current !== captured) {
+        throw new Error('Editor session changed.');
+      }
     }
 
     return actor.current;
@@ -317,6 +422,7 @@ export default function StudioComposer({
       }
 
       setAttachments(next);
+      setExpanded(true);
       setError('');
 
     } catch (failure) {
@@ -400,21 +506,32 @@ export default function StudioComposer({
         // Published media stays unchanged.
         // Caption and audience remain editable.
 
-        const { data, error } =
-          await supabase.rpc(
-            'save_studio_post',
-            {
-              p_body: body.trim(),
-              p_post_type: postType,
-              p_audience: audience,
-              p_post_id: draft.id,
-              p_expected_version: draft.version,
-            }
-          );
+        const captured = boundSession.current;
 
-        if (error) throw error;
+        if (!captured || !mounted.current) {
+          throw new Error('Editor session unavailable.');
+        }
 
-        saved = data as OwnerPost;
+        saved = await sessionMutation<OwnerPost>(
+          captured,
+          'save_studio_post',
+          {
+            p_body: body.trim(),
+            p_post_type: postType,
+            p_audience: audience,
+            p_post_id: draft.id,
+            p_expected_version: draft.version,
+          },
+        );
+
+        if (
+          !saved ||
+          saved.id !== draft.id ||
+          saved.identity_id !== draft.identity_id ||
+          saved.version <= draft.version
+        ) {
+          throw new Error('Invalid post update response.');
+        }
 
       } else if (
         !draft &&
@@ -460,6 +577,7 @@ export default function StudioComposer({
       }
 
       setProgress(null);
+      if (compact) setExpanded(false);
       onComplete(saved);
 
     } catch (failure) {
@@ -522,10 +640,114 @@ export default function StudioComposer({
 
   return (
     <form
-      className={styles.composer}
+      className={[
+        styles.composer,
+        compact ? styles.compactComposer : '',
+      ].filter(Boolean).join(' ')}
       onSubmit={onSubmit}
     >
-      <div className={styles.composerBody}>
+      {compact && !expanded && (
+        <div className={styles.composerBar}>
+          <div className={styles.avatar}>
+            {avatar ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={avatar}
+                alt="Your profile picture"
+                onError={() => setAvatar(null)}
+              />
+            ) : (
+              initials(displayName) || 'You'
+            )}
+          </div>
+
+          <button
+            type="button"
+            className={styles.composerPrompt}
+            onClick={openComposer}
+          >
+            {body.trim() || attachments.length
+              ? 'Continue your post...'
+              : "What's happening?"}
+          </button>
+
+          <button
+            type="button"
+            className={styles.composerImage}
+            aria-label="Attach images"
+            disabled={!ready || busy || recovery}
+            onClick={() => imageInput.current?.click()}
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              aria-hidden="true"
+            >
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <circle cx="8" cy="8" r="2" />
+              <path d="m3 17 5-5 4 4 3-3 6 6" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            className={styles.composerPlus}
+            aria-label="Create post"
+            onClick={openComposer}
+          >
+            +
+          </button>
+        </div>
+      )}
+
+      {compact && expanded && (
+        <div className={styles.composerTitle}>
+          <div className={styles.composerIdentity}>
+            <strong>{displayName || 'Your post'}</strong>
+            <select
+                aria-label="Post audience"
+                className={styles.select}
+                value={audience}
+                disabled={busy || recovery || !ready}
+                onChange={(event) =>
+                  setAudience(
+                    event.target.value as Audience
+                  )
+                }
+              >
+                {Object.entries(audienceLabels).map(
+                  ([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  )
+                )}
+              </select>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Collapse composer"
+            className={styles.textButton}
+            disabled={busy}
+            onClick={() => setExpanded(false)}
+          >
+            &#x2715;
+          </button>
+        </div>
+      )}
+
+      <div
+        className={styles.composerBody}
+        hidden={compact && !expanded}
+        style={{
+          display: compact && !expanded ? 'none' : undefined,
+        }}
+      >
         <div className={styles.avatar}>
           {avatar ? (
             /* eslint-disable-next-line @next/next/no-img-element */
@@ -541,9 +763,10 @@ export default function StudioComposer({
 
         <div className={styles.composerFields}>
           <textarea
+            ref={textareaRef}
             aria-label="Studio post"
             className={styles.textarea}
-            placeholder="What's on your creative mind?"
+            placeholder="What's happening?"
             value={body}
             rows={3}
             disabled={busy || recovery || !ready}
@@ -712,16 +935,20 @@ export default function StudioComposer({
                 </svg>
               </button>
 
-              <span className={styles.mediaCount}>
+              {(!compact || attachments.length + savedMedia.length > 0) && (
+<span className={styles.mediaCount}>
                 {attachments.length +
                   savedMedia.length}/10
               </span>
+)}
             </div>
           )}
 
-          <div className={styles.meta}>
+          {(!compact || length >= 4500) && (
+<div className={styles.meta}>
             {length}/5000
           </div>
+)}
 
           {progress && (
             <div
@@ -777,27 +1004,25 @@ export default function StudioComposer({
 
           <div className={styles.composerFooter}>
             <div className={styles.actions}>
-              <select
-                aria-label="Post audience"
-                className={styles.select}
-                value={audience}
-                disabled={busy || recovery || !ready}
-                onChange={(event) =>
-                  setAudience(
-                    event.target.value as Audience
-                  )
-                }
-              >
-                {Object.entries(audienceLabels).map(
-                  ([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  )
-                )}
-              </select>
+{compact && (
+                <details className={styles.composerOptions}>
+                  <summary aria-label="More post options">
+                    <svg
+                      width="22"
+                      height="22"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <circle cx="5" cy="12" r="1.7" />
+                      <circle cx="12" cy="12" r="1.7" />
+                      <circle cx="19" cy="12" r="1.7" />
+                    </svg>
+                  </summary>
 
-              <select
+                  <div className={styles.composerOptionsPanel}>
+                    <span>Post category</span>
+                    <select
                 aria-label="Optional classification"
                 className={styles.select}
                 value={postType}
@@ -817,6 +1042,68 @@ export default function StudioComposer({
                   </option>
                 ))}
               </select>
+
+                    {!existing && (
+                <button
+                  type="button"
+                  className={styles.textButton}
+                  disabled={disabled}
+                  onClick={() => void submit(true)}
+                >
+                  Save draft
+                </button>
+              )}
+
+                    <Link href="/create">
+                      Manage drafts
+                    </Link>
+                  </div>
+                </details>
+              )}
+              {!compact && (
+<select
+                aria-label="Post audience"
+                className={styles.select}
+                value={audience}
+                disabled={busy || recovery || !ready}
+                onChange={(event) =>
+                  setAudience(
+                    event.target.value as Audience
+                  )
+                }
+              >
+                {Object.entries(audienceLabels).map(
+                  ([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  )
+                )}
+              </select>
+)}
+
+              {!compact && (
+<select
+                aria-label="Optional classification"
+                className={styles.select}
+                value={postType}
+                disabled={busy || recovery || !ready}
+                onChange={(event) =>
+                  setPostType(
+                    event.target.value as PostType
+                  )
+                }
+              >
+                {postTypes.map((type) => (
+                  <option
+                    key={type.value}
+                    value={type.value}
+                  >
+                    {type.label}
+                  </option>
+                ))}
+              </select>
+)}
             </div>
 
             <div className={styles.actions}>
@@ -831,7 +1118,7 @@ export default function StudioComposer({
                 </button>
               )}
 
-              {!existing && (
+              {!compact && !existing && (
                 <button
                   type="button"
                   className={styles.textButton}

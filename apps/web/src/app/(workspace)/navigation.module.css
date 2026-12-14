@@ -551,3 +551,30 @@
   }
 
 }
+
+
+/* Create is an action rather than a destination. */
+
+button.mobileItem {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  border-radius: 0;
+}
+
+button.createButton {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 800px) {
+  .mobileNavigation {
+    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .shell {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+}

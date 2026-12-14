@@ -677,3 +677,638 @@
     gap: 9px;
   }
 }
+
+
+/* Compact social post gallery */
+
+.post {
+  padding: 12px 14px;
+  gap: 9px;
+  align-items: flex-start;
+}
+
+.post > a {
+  flex-shrink: 0;
+}
+
+.post .avatar {
+  width: 36px;
+  height: 36px;
+}
+
+.postContent {
+  min-width: 0;
+}
+
+.post .body {
+  margin: 6px 0;
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+.post .category {
+  margin-top: 5px;
+}
+
+.mediaCollection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+  min-width: 0;
+}
+
+/* Explicit responsive gallery layout. */
+
+.mediaGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.mediaItem {
+  min-width: 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.mediaGrid > .mediaVisualItem {
+  aspect-ratio: 4 / 3;
+  min-width: 0;
+  background: #f3f5f2;
+}
+
+.mediaGrid > .mediaVisualItem > .imageLink {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mediaGrid > .mediaVisualItem img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+}
+
+.mediaGrid > .mediaVisualItem video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+  background: #101812;
+}
+
+.mediaAudioItem {
+  grid-column: 1 / -1;
+}
+
+/* Audio and recovery controls remain full width. */
+
+.mediaCollection > .mediaAudioItem,
+.mediaCollection > button {
+  grid-column: 1 / -1;
+}
+
+.audioPlayer {
+  padding: 8px;
+}
+
+.audioPlayer audio {
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .post {
+    padding: 10px 8px;
+    gap: 8px;
+  }
+
+  .post .avatar {
+    width: 32px;
+    height: 32px;
+  }
+
+  .mediaCollection {
+    gap: 3px;
+  }
+
+  .mediaItem {
+    border-radius: 6px;
+  }
+}
+
+
+/* Compact contextual post actions */
+.postMenu {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.postHeaderRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.postMenuToggle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.postMenuToggle:hover {
+  background: rgba(90, 110, 95, 0.1);
+}
+
+.postMenuPanel {
+  position: absolute;
+  top: 32px;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 200px;
+  padding: 6px;
+  border: 1px solid #dce4dc;
+  border-radius: 12px;
+  background: #fff;
+  color: #26382c;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.09);
+  font-size: 13px;
+}
+
+.postMenuPanel button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.postMenuPanel button:hover {
+  background: #f2f5f2;
+}
+
+.postMenuPanel > span,
+.postMenuPanel > strong {
+  padding: 5px 8px;
+}
+
+.postMenuPanel .postMenuDanger {
+  color: #b42318;
+}
+
+
+/* RateCard bottom composer */
+
+.timelineWithComposer {
+  min-height: 100dvh;
+  padding-bottom: 72px;
+}
+
+.composerDock {
+  position: fixed;
+  z-index: 70;
+  bottom: 0;
+  left: max(230px, calc((100vw - 1400px) / 2 + 230px));
+  right: max(0px, calc((100vw - 1400px) / 2));
+  pointer-events: none;
+}
+
+.compactComposer {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 8px 12px;
+  border: 1px solid #e8ece8;
+  border-radius: 14px 14px 0 0;
+  background: white;
+  box-shadow: 0 -4px 18px rgba(24, 36, 30, .05);
+  max-height: 65dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.composerBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+
+.composerBar .avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 11px;
+}
+
+.composerPrompt {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 24px;
+  background: #f0f4ef;
+  color: #68736b;
+  font-size: 13px;
+  text-align: left;
+}
+
+.composerImage,
+.composerPlus {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.composerImage {
+  color: #183e2e;
+  background: transparent;
+}
+
+.composerPlus {
+  color: white;
+  background: #183e2e;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.composerTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.composerTitle strong {
+  flex: 1;
+}
+
+.composerTitle a {
+  color: #526258;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.compactComposer .composerBody {
+  gap: 9px;
+}
+
+.compactComposer .textarea {
+  min-height: 68px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.compactComposer .composerFooter {
+  padding-top: 7px;
+}
+
+.compactComposer .mediaToolbar {
+  padding: 3px 0;
+}
+
+@media (min-width: 801px) and (max-width: 1100px) {
+  .composerDock {
+    left: 84px;
+    right: 0;
+  }
+}
+
+@media (max-width: 800px) {
+  .timelineWithComposer {
+    min-height: calc(100dvh - 124px);
+    padding-bottom: 68px;
+  }
+
+  .composerDock {
+    left: 0;
+    right: 0;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .compactComposer {
+    padding: 6px 10px;
+    max-height: 55dvh;
+    border-left: 0;
+    border-right: 0;
+    border-radius: 12px 12px 0 0;
+  }
+}
+
+/* RateCard modern composer */
+
+.compactComposer {
+  border: 0;
+  border-top: 1px solid rgba(100, 120, 105, .14);
+  border-radius: 18px 18px 0 0;
+  padding: 10px 14px;
+  box-shadow: 0 -6px 24px rgba(24, 36, 30, .06);
+}
+
+.compactComposer .composerBody {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.compactComposer textarea {
+  display: block;
+  width: 100%;
+  min-height: 90px;
+  max-height: 30dvh;
+  field-sizing: content;
+  padding: 8px 0;
+  margin: 0;
+  border: 0 !important;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: inherit;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.55;
+  resize: none;
+}
+
+.compactComposer textarea:focus,
+.compactComposer textarea:focus-visible {
+  border: 0 !important;
+  outline: none;
+  box-shadow: none !important;
+}
+
+.compactComposer textarea::placeholder {
+  color: #929b94;
+  opacity: 1;
+}
+
+.compactComposer .composerTitle {
+  min-height: 32px;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+}
+
+.compactComposer .composerTitle strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.compactComposer .composerTitle a {
+  font-size: 12px;
+  color: #748078;
+}
+
+.compactComposer .composerFooter {
+  border-top: 1px solid rgba(100, 120, 105, .12);
+  padding-top: 8px;
+  margin-top: 4px;
+}
+
+.compactComposer button[type="submit"] {
+  min-height: 34px;
+  padding: 7px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: #183e2e;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.compactComposer button[type="submit"]:disabled {
+  opacity: .45;
+}
+
+.compactComposer .mediaToolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+}
+
+.compactComposer .mediaToolbar button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #397451;
+  box-shadow: none;
+}
+
+.compactComposer .mediaToolbar button:hover {
+  background: rgba(57, 116, 81, .08);
+}
+
+.compactComposer select {
+  max-width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #f0f5f1;
+  color: #397451;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+@media (max-width: 800px) {
+  .compactComposer {
+    padding: 8px 12px;
+  }
+
+  .compactComposer textarea {
+    min-height: 80px;
+    font-size: 16px;
+  }
+}
+
+/* RateCard final composer refinement */
+
+.compactComposer {
+  position: relative;
+  padding: 8px 12px;
+}
+
+.compactComposer .composerTitle {
+  margin: 0 0 2px 43px;
+  padding: 0;
+  min-height: 32px;
+  align-items: flex-start;
+}
+
+.composerIdentity {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.composerIdentity strong {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.compactComposer .composerIdentity select {
+  min-height: 23px;
+  padding: 1px 5px;
+  font-size: 11px;
+  background: transparent;
+}
+
+.compactComposer .composerTitle .textButton {
+  min-height: 28px;
+  padding: 2px 7px;
+}
+
+.compactComposer .composerBody {
+  gap: 9px;
+}
+
+.compactComposer .composerBody > .avatar {
+  width: 34px;
+  height: 34px;
+  margin-top: -39px;
+}
+
+.compactComposer textarea {
+  min-height: 52px;
+  padding: 5px 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.compactComposer .mediaToolbar {
+  padding: 0;
+  gap: 5px;
+}
+
+.compactComposer .mediaToolbar button {
+  min-height: 30px;
+}
+
+.compactComposer .composerFooter {
+  padding-top: 4px;
+  margin-top: 2px;
+  gap: 4px;
+}
+
+.compactComposer .composerFooter .actions {
+  gap: 4px;
+}
+
+.composerOptions {
+  position: relative;
+}
+
+.composerOptions summary {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  color: #397451;
+  cursor: pointer;
+  border-radius: 50%;
+  list-style: none;
+}
+
+.composerOptions summary::-webkit-details-marker {
+  display: none;
+}
+
+.composerOptions summary:hover {
+  background: #f0f5f1;
+}
+
+.composerOptionsPanel {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  width: 185px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: white;
+  border: 1px solid #e3e9e3;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(24, 36, 30, .10);
+}
+
+/* Keep options accessible within the scrollable composer. */
+
+.composerOptions[open] .composerOptionsPanel {
+  position: static;
+  margin-top: 4px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.composerOptionsPanel > span {
+  color: #68736b;
+  font-size: 11px;
+}
+
+.composerOptionsPanel > a,
+.composerOptionsPanel > button {
+  min-height: 30px;
+  padding: 6px;
+  color: #183e2e;
+  font-size: 12px;
+  text-align: left;
+  text-decoration: none;
+}
+
+.compactComposer button:focus-visible,
+.compactComposer summary:focus-visible,
+.compactComposer select:focus-visible {
+  outline: 2px solid #397451;
+  outline-offset: 2px;
+}
+
+.compactComposer textarea:focus-visible {
+  outline: 2px solid #397451;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (max-width: 800px) {
+  .compactComposer {
+    padding: 7px 10px;
+  }
+
+  .compactComposer textarea {
+    min-height: 52px;
+  }
+}

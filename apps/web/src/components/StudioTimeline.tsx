@@ -1,6 +1,6 @@
 'use client';
 
-import ReportLink from './ReportLink';
+import StudioPost from './StudioPost';
 
 
 import {
@@ -19,135 +19,21 @@ import {
   sameSession,
   type SessionIdentity,
 } from '../lib/sessionLifecycle';
-import VerificationBadge from './VerificationBadge';
+
 import StudioComposer from './StudioComposer';
-import StudioMedia from './StudioMedia';
-import StudioEngagement from './StudioEngagement';
+
+
 
 import {
   getTimeline,
   revalidateStudioTimeline,
-  initials,
   studioError,
-  audienceLabels,
-  postTypes,
   PAGE_SIZE,
   type Feed,
   type TimelinePost,
 } from '../lib/studio';
 
 import styles from './Studio.module.css';
-
-function Avatar({
-  post,
-}: {
-  post: TimelinePost;
-}) {
-  const [failed, setFailed] = useState(false);
-
-  return (
-    <div className={styles.avatar}>
-      {post.author.avatar_url && !failed ? (
-        // Signed media must not enter a shared image cache.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={post.author.avatar_url}
-          alt=""
-          loading="lazy"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        initials(post.author.display_name)
-      )}
-    </div>
-  );
-}
-
-function TimelineEntry({
-  post,
-}: {
-  post: TimelinePost;
-}) {
-  const profileUrl =
-    `/u/${encodeURIComponent(post.author.handle)}?from=dashboard`;
-
-  const category = postTypes.find(
-    (item) => item.value === post.post_type
-  );
-
-  return (
-    <article className={styles.post}>
-      <Link href={profileUrl}>
-        <Avatar
-          key={post.author.avatar_url ?? post.identity_id}
-          post={post}
-        />
-      </Link>
-
-      <div className={styles.postContent}>
-        <Link
-          className={styles.author}
-          href={profileUrl}
-        >
-          {post.author.display_name}
-
-          <VerificationBadge
-            tier={post.author.verification_tier}
-          />
-        </Link>
-
-        <div className={styles.meta}>
-          @{post.author.handle}
-          {' / '}
-          <time dateTime={post.published_at}>
-            {new Date(
-              post.published_at
-            ).toLocaleString()}
-          </time>
-
-          {post.edited_at && ' / Edited'}
-
-          {post.audience !== 'public' && (
-            <>
-              {' / '}
-              {audienceLabels[post.audience]}
-            </>
-          )}
-        </div>
-
-        {post.post_type !== 'general' && category && (
-          <span className={styles.category}>
-            {category.label}
-          </span>
-        )}
-
-        {post.body && (
-          <p className={styles.body}>
-            {post.body}
-          </p>
-        )}
-
-        <StudioMedia postId={post.post_id} />
-
-        <>
-                  <StudioEngagement postId={post.post_id} />
-
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                    paddingTop: 4,
-                  }}>
-                    <ReportLink
-                      type="studio_post"
-                      id={post.post_id}
-                      compact
-                    />
-                  </div>
-                </>
-      </div>
-    </article>
-  );
-}
 
 export default function StudioTimeline() {
   const [feed, setFeed] = useState<Feed>('explore');
@@ -505,7 +391,7 @@ export default function StudioTimeline() {
   }
 
   return (
-    <main className={styles.timeline}>
+    <main className={`${styles.timeline} ${styles.timelineWithComposer}`}>
       <nav
         className={styles.tabs}
         aria-label="Home timelines"
@@ -558,38 +444,6 @@ export default function StudioTimeline() {
           Refresh feed
         </button>
       </div>
-
-      {composerReady && (
-        <div
-          inert={timelineConcealed}
-          aria-hidden={timelineConcealed}
-          style={{
-            visibility: timelineConcealed
-              ? 'hidden'
-              : undefined,
-          }}
-        >
-        <StudioComposer
-          key={authKey}
-          onComplete={(post) => {
-            setNotice(
-              post.status === 'draft'
-                ? 'Draft saved. Manage it in Create.'
-                : 'Your post has been published.'
-            );
-
-            if (
-              post.status === 'published' &&
-              post.audience !== 'public'
-            ) {
-              changeFeed('following');
-            }
-
-            requestRefresh('initial');
-          }}
-        />
-        </div>
-      )}
 
       {notice && (
         <div className={styles.manage}>
@@ -667,9 +521,10 @@ export default function StudioTimeline() {
         }}
       >
         {posts.map((post) => (
-          <TimelineEntry
+          <StudioPost
             key={post.post_id}
             post={post}
+            onChanged={() => requestRefresh('revalidate')}
           />
         ))}
       </div>
@@ -693,6 +548,40 @@ export default function StudioTimeline() {
           </button>
         </div>
       )}
+      {composerReady && (
+        <div
+          className={styles.composerDock}
+          inert={timelineConcealed}
+          aria-hidden={timelineConcealed}
+          style={{
+            visibility: timelineConcealed
+              ? 'hidden'
+              : undefined,
+          }}
+        >
+        <StudioComposer
+          key={authKey}
+          compact
+          onComplete={(post) => {
+            setNotice(
+              post.status === 'draft'
+                ? 'Draft saved. Manage it in Create.'
+                : 'Your post has been published.'
+            );
+
+            if (
+              post.status === 'published' &&
+              post.audience !== 'public'
+            ) {
+              changeFeed('following');
+            }
+
+            requestRefresh('initial');
+          }}
+        />
+        </div>
+      )}
+
     </main>
   );
 }
