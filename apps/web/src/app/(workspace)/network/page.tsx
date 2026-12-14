@@ -160,8 +160,15 @@ export default function NetworkPage() {
         new URLSearchParams(window.location.search)
           .get('view');
 
-      if (requestedView === 'blocked') {
-        setView('blocked');
+      if (
+        requestedView === 'followers' ||
+        requestedView === 'following' ||
+        requestedView === 'connections' ||
+        requestedView === 'incoming' ||
+        requestedView === 'outgoing' ||
+        requestedView === 'blocked'
+      ) {
+        setView(requestedView);
       }
     }, 0);
 

@@ -427,22 +427,43 @@ function ProfileEditor() {
 
       <section style={styles.content}>
 
-        <p style={styles.eyebrow}>
-          YOUR PROFESSIONAL IDENTITY
-        </p>
 
-        <h2 style={styles.heading}>
-          {identityId
-            ? 'Edit your profile.'
-            : 'Introduce yourself.'}
-        </h2>
 
-        <p style={styles.description}>
-          Showcase who you are, what you do and what
-          you bring to the professional world.
-        </p>
+        <div style={styles.editorHeader}>
+          <h2 style={styles.heading}>{identityId ? 'Edit profile' : 'Create profile'}</h2>
+          <button type="submit" form="profile-editor" disabled={saving || checkingHandle} style={styles.saveButton}>
+            {saving ? 'Saving...' : 'Save'}
+          </button>
+        </div>
+        {message && (
+          <p
+            role="status"
+            style={success ? styles.success : styles.error}
+          >
+            {message}
+          </p>
+        )}
 
-        <form onSubmit={handleSave}>
+        {identityId && (
+          <div id="images" style={{ scrollMarginTop: 80 }}>
+              <IdentityMediaManager
+            key={identityId}
+            identityId={identityId}
+            disabled={saving}
+          />
+            </div>
+        )}
+
+        <form
+          id="profile-editor"
+          onSubmit={handleSave}
+          onInvalidCapture={(event) => {
+            const section = (event.target as HTMLElement)
+              .closest('details');
+
+            if (section) section.open = true;
+          }}
+        >
 
           <fieldset
             disabled={saving}
@@ -453,19 +474,30 @@ function ProfileEditor() {
 
             <div style={styles.card}>
 
-              <h3 style={styles.cardHeading}>
-  Basic information
-  <VerificationBadge
-    tier={verificationTier}
-    size={20}
-  />
-</h3>
+
+
+              <label htmlFor="displayName" style={styles.label}>
+                Display name <VerificationBadge tier={verificationTier} size={16} />
+              </label>
+
+              <input
+                id="displayName"
+                style={styles.input}
+                value={displayName}
+                onChange={(e) =>
+                  setDisplayName(e.target.value)
+                }
+                placeholder="Your professional name"
+                maxLength={150}
+                required
+              />
 
               <label htmlFor="handle" style={styles.label}>
                 Username
               </label>
 
               <div style={styles.handleRow}>
+                <span aria-hidden="true">@</span>
                 <input
                   id="handle"
                   style={styles.input}
@@ -509,32 +541,10 @@ function ProfileEditor() {
                 </p>
               )}
 
-              <p style={styles.helper}>
-                Your unique professional identifier.
-                Username changes are not yet supported.
-              </p>
-
-              <label
-                htmlFor="displayName"
-                style={styles.label}
-              >
-                Display name
-              </label>
-
-              <input
-                id="displayName"
-                style={styles.input}
-                value={displayName}
-                onChange={(e) =>
-                  setDisplayName(e.target.value)
-                }
-                placeholder="Your professional name"
-                maxLength={150}
-                required
-              />
+              {identityId && <p style={styles.helper}>Username changes are not yet supported.</p>}
 
               <label htmlFor="headline" style={styles.label}>
-                Professional headline
+                Headline
               </label>
 
               <input
@@ -547,14 +557,14 @@ function ProfileEditor() {
               />
 
               <label htmlFor="bio" style={styles.label}>
-                About you
+                Bio
               </label>
 
               <textarea
                 id="bio"
                 style={{
                   ...styles.input,
-                  minHeight: '140px',
+                  minHeight: '64px',
                   resize: 'vertical',
                 }}
                 value={bio}
@@ -563,17 +573,17 @@ function ProfileEditor() {
                 maxLength={5000}
               />
 
-              <p style={styles.helper}>
-                {bio.length}/5000 characters
-              </p>
+
 
             </div>
 
             {/* Location */}
 
-            <div style={styles.card}>
+            <details style={styles.card}>
+              <summary style={styles.sectionSummary}>
+                Location
+              </summary>
 
-              <h3 style={styles.cardHeading}>Location</h3>
 
               <label htmlFor="city" style={styles.label}>
                 City
@@ -608,15 +618,16 @@ function ProfileEditor() {
                 ZA = South Africa
               </p>
 
-            </div>
+
+            </details>
 
             {/* Professional classifications */}
 
-            <div style={styles.card}>
+            <details style={styles.card}>
+              <summary style={styles.sectionSummary}>
+                Professional categories
+              </summary>
 
-              <h3 style={styles.cardHeading}>
-                Professional classifications
-              </h3>
 
               <p style={styles.description}>
                 Select the professions and industries
@@ -676,15 +687,16 @@ function ProfileEditor() {
                 {selectedCategories.length}/30 selected
               </p>
 
-            </div>
+
+            </details>
 
             {/* Availability */}
 
-            <div style={styles.card}>
+            <details style={styles.card}>
+              <summary style={styles.sectionSummary}>
+                Availability
+              </summary>
 
-              <h3 style={styles.cardHeading}>
-                Professional availability
-              </h3>
 
               <label
                 htmlFor="availability"
@@ -716,15 +728,16 @@ function ProfileEditor() {
                 </option>
               </select>
 
-            </div>
+
+            </details>
 
             {/* Publication and privacy */}
 
-            <div style={styles.card}>
+            <details style={styles.card}>
+              <summary style={styles.sectionSummary}>
+                Privacy and visibility
+              </summary>
 
-              <h3 style={styles.cardHeading}>
-                Profile visibility
-              </h3>
 
               <label htmlFor="status" style={styles.label}>
                 Publication status
@@ -785,18 +798,10 @@ function ProfileEditor() {
                 You control when it becomes publicly visible.
               </p>
 
-            </div>
 
-            <button
-              type="submit"
-              disabled={saving || checkingHandle}
-              style={{
-                ...styles.saveButton,
-                opacity: saving ? 0.6 : 1,
-              }}
-            >
-              {saving ? 'Saving profile...' : 'Save profile'}
-            </button>
+            </details>
+
+
 
           </fieldset>
 
@@ -804,80 +809,18 @@ function ProfileEditor() {
 
         {identityId ? (
           <>
-  <div id="images" style={{ scrollMarginTop: 80 }}>
-              <IdentityMediaManager
-            key={identityId}
-            identityId={identityId}
-            disabled={saving}
-          />
-            </div>
+
 
   {identityId && (
     <>
-  <section
-    style={{
-      backgroundColor: '#183e2e',
-      color: '#ffffff',
-      borderRadius: 16,
-      padding: 24,
-      marginTop: 24,
-      marginBottom: 24,
-    }}
-  >
-    <p
-      style={{
-        fontSize: 11,
-        letterSpacing: 2,
-        color: '#dce7df',
-      }}
-    >
-      YOUR COMMERCIAL IDENTITY
-    </p>
+  <Link href="/rate-card" style={styles.navigationRow}>
+                <span>Rate card</span><span aria-hidden="true">{'\u203A'}</span>
+              </Link>
 
-    <h2
-      style={{
-        fontSize: 26,
-        fontWeight: 600,
-        margin: '12px 0',
-      }}
-    >
-      My rate card.
-    </h2>
-
-    <p
-      style={{
-        color: '#dce7df',
-        fontSize: 14,
-        lineHeight: 1.7,
-      }}
-    >
-      Define your services, create commercial packages
-      and decide who can see your pricing.
-    </p>
-
-    <Link
-      href="/rate-card"
-      style={{
-        display: 'inline-block',
-        backgroundColor: '#ffffff',
-        color: '#183e2e',
-        padding: '12px 18px',
-        borderRadius: 9,
-        textDecoration: 'none',
-        fontSize: 13,
-        fontWeight: 600,
-        marginTop: 16,
-      }}
-    >
-      Manage my rate card
-    </Link>
-  </section>
-
-  <div id="platforms" style={{ scrollMarginTop: 80 }}>
-              <ExternalPlatformManager
-      identityId={identityId}
-    />
-            </div>
+  <details id="platforms" style={styles.card}>
+                <summary style={styles.sectionSummary}>Social platforms</summary>
+                <ExternalPlatformManager identityId={identityId} />
+              </details>
 </>
   )}
 </>
@@ -887,14 +830,7 @@ function ProfileEditor() {
           </p>
         )}
 
-        {message && (
-          <p
-            role="status"
-            style={success ? styles.success : styles.error}
-          >
-            {message}
-          </p>
-        )}
+
 
       </section>
 
@@ -904,10 +840,7 @@ function ProfileEditor() {
 
 const styles = {
   container: {
-    minHeight: '100vh',
-    backgroundColor: '#f6f5ef',
-    color: '#18241e',
-    padding: '24px',
+    backgroundColor: '#ffffff', color: '#18241e', padding: '12px 16px',
   },
   header: {
     display: 'flex',
@@ -930,8 +863,7 @@ const styles = {
     textDecoration: 'underline',
   },
   content: {
-    maxWidth: '760px',
-    margin: '48px auto',
+    maxWidth: '600px', margin: '0 auto',
   },
   eyebrow: {
     fontSize: '12px',
@@ -941,9 +873,7 @@ const styles = {
     marginBottom: '16px',
   },
   heading: {
-    fontSize: '42px',
-    fontWeight: 600,
-    marginBottom: '12px',
+    fontSize: '21px', fontWeight: 600, margin: 0,
   },
   description: {
     color: '#526258',
@@ -958,39 +888,28 @@ const styles = {
     minWidth: 0,
   },
   card: {
-    backgroundColor: '#ffffff',
-    border: '1px solid #d3d8d0',
-    borderRadius: '16px',
-    padding: '28px',
-    marginTop: '24px',
+    backgroundColor: '#ffffff', border: 'none', borderBottom: '1px solid #e8ece8', padding: '12px 0', marginTop: 0,
+  },
+  sectionSummary: {
+    fontSize: '15px',
+    fontWeight: 600,
+    cursor: 'pointer',
+    padding: '6px 0',
+    color: '#183e2e',
   },
   cardHeading: {
-    fontSize: '22px',
+    fontSize: '17px',
     fontWeight: 600,
     marginBottom: '24px',
   },
   label: {
-    display: 'block',
-    fontSize: '14px',
-    fontWeight: 500,
-    color: '#526258',
-    marginTop: '16px',
-    marginBottom: '8px',
+    display: 'flex', alignItems: 'center', gap: 6, fontSize: '12px', fontWeight: 500, color: '#526258', marginTop: '10px', marginBottom: '2px',
   },
   input: {
-    width: '100%',
-    minWidth: 0,
-    padding: '14px',
-    border: '1px solid #d3d8d0',
-    borderRadius: '8px',
-    backgroundColor: '#ffffff',
-    color: '#18241e',
-    fontSize: '16px',
-    fontFamily: 'inherit',
+    width: '100%', minWidth: 0, boxSizing: 'border-box' as const, padding: '9px 0', border: 'none', borderBottom: '1px solid #e8ece8', borderRadius: 0, backgroundColor: '#ffffff', color: '#18241e', fontSize: '16px', fontFamily: 'inherit',
   },
   handleRow: {
-    display: 'flex',
-    gap: '10px',
+    display: 'flex', alignItems: 'center', gap: '6px',
   },
   helper: {
     color: '#526258',
@@ -1026,17 +945,10 @@ const styles = {
     cursor: 'pointer',
   },
   saveButton: {
-    marginTop: '28px',
-    width: '100%',
-    padding: '16px',
-    border: 'none',
-    borderRadius: '8px',
-    backgroundColor: '#183e2e',
-    color: '#ffffff',
-    fontSize: '16px',
-    fontWeight: 600,
-    cursor: 'pointer',
+    padding: '9px 22px', border: 'none', borderRadius: '24px', backgroundColor: '#183e2e', color: '#ffffff', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   },
+  editorHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 },
+  navigationRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 0', borderBottom: '1px solid #e8ece8', color: '#183e2e', fontSize: 15, fontWeight: 600, textDecoration: 'none' },
   success: {
     color: '#15803d',
     backgroundColor: '#f0fdf4',

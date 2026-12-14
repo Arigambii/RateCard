@@ -293,23 +293,74 @@ function RelationshipControls({
 
   return (
     <section
-      className={styles.relationshipHeader}
+      className={styles.relationshipHeader} style={{ padding: 0, margin: "8px 0 0", border: 0 }}
       aria-label="Professional relationships"
     >
-      <div className={styles.stats}>
+      <div className={styles.stats} style={{ display: "flex", justifyContent: "flex-start", flexWrap: "wrap", gap: "6px 16px", margin: 0 }}>
         <div>
-          <strong>{relationship.followers_count.toLocaleString()}</strong>
-          <span>Followers</span>
+          {relationship.is_self ? (
+            <Link
+              href="/network?view=followers"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                color: 'inherit',
+                textDecoration: 'none',
+              }}
+            >
+              <strong>{relationship.followers_count.toLocaleString()}</strong>
+              <span>Followers</span>
+            </Link>
+          ) : (
+            <>
+              <strong>{relationship.followers_count.toLocaleString()}</strong>
+              <span>Followers</span>
+            </>
+          )}
         </div>
 
         <div>
-          <strong>{relationship.following_count.toLocaleString()}</strong>
-          <span>Following</span>
+          {relationship.is_self ? (
+            <Link
+              href="/network?view=following"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                color: 'inherit',
+                textDecoration: 'none',
+              }}
+            >
+              <strong>{relationship.following_count.toLocaleString()}</strong>
+              <span>Following</span>
+            </Link>
+          ) : (
+            <>
+              <strong>{relationship.following_count.toLocaleString()}</strong>
+              <span>Following</span>
+            </>
+          )}
         </div>
 
         <div>
-          <strong>{relationship.connections_count.toLocaleString()}</strong>
-          <span>Connections</span>
+          {relationship.is_self ? (
+            <Link
+              href="/network?view=connections"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                color: 'inherit',
+                textDecoration: 'none',
+              }}
+            >
+              <strong>{relationship.connections_count.toLocaleString()}</strong>
+              <span>Connections</span>
+            </Link>
+          ) : (
+            <>
+              <strong>{relationship.connections_count.toLocaleString()}</strong>
+              <span>Connections</span>
+            </>
+          )}
         </div>
       </div>
 
@@ -325,14 +376,7 @@ function RelationshipControls({
         </p>
       )}
 
-      {relationship.is_self ? (
-        <Link
-          href="/network"
-          className={styles.secondary}
-        >
-          Manage my network
-        </Link>
-      ) : (
+      {!relationship.is_self && (
         <div className={styles.actions}>
           <button
             type="button"
@@ -455,15 +499,7 @@ function RelationshipControls({
         </p>
       )}
 
-      <button
-        type="button"
-        disabled={busy}
-        className={styles.secondary}
-        style={{ marginTop: 14 }}
-        onClick={() => void refresh()}
-      >
-        Refresh relationships
-      </button>
+
     </section>
   );
 }

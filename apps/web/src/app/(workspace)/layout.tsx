@@ -114,7 +114,7 @@ const mobileDestinations: Destination[] = [
   destinations[1],
   {
     label: 'Create',
-    href: '/create',
+    href: '/dashboard#compose',
     icon: 'create',
   },
   destinations[4],
@@ -487,10 +487,35 @@ export default function WorkspaceLayout({
 
   }
 
+  function openCreate() {
+    if (pathname === '/dashboard') {
+      window.dispatchEvent(new Event('ratecard:compose'));
+    } else {
+      router.push('/dashboard#compose');
+    }
+  }
+
   function renderDestination(
     destination: Destination,
     mobile = false
   ) {
+
+    if (destination.icon === 'create') {
+      return (
+        <button
+          key="create-action"
+          type="button"
+          aria-label="Create post"
+          onClick={openCreate}
+          className={`${styles.mobileItem} ${styles.mobileCreate}`}
+        >
+          <span className={styles.navIcon}>
+            <NavigationIcon name="create" />
+          </span>
+          <span className={styles.navLabel}>Create</span>
+        </button>
+      );
+    }
 
     const count =
       countFor(destination.icon);
@@ -521,9 +546,6 @@ export default function WorkspaceLayout({
             ? styles.active
             : '',
 
-          destination.icon === 'create'
-            ? styles.mobileCreate
-            : '',
         ].join(' ')}
       >
 
@@ -613,6 +635,10 @@ export default function WorkspaceLayout({
             Saved posts
           </Link>
 
+          <Link href="/create">
+            Manage posts and drafts
+          </Link>
+
           <Link href="/portfolio">
             My portfolio
           </Link>
@@ -693,14 +719,15 @@ export default function WorkspaceLayout({
 
           </nav>
 
-          <Link
-            href="/create"
+          <button
+            type="button"
+            onClick={openCreate}
             className={styles.createButton}
           >
             <NavigationIcon name="create" />
 
             <span>Create</span>
-          </Link>
+          </button>
 
           <div className={styles.sidebarBottom}>
 

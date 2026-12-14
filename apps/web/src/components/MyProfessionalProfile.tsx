@@ -251,12 +251,28 @@ export default function MyProfessionalProfile() {
             ) : nameInitials}
           </Link>
 
-          <Link
-            href="/profile/edit"
-            className={styles.editButton}
-          >
-            Edit profile
-          </Link>
+          <div className={styles.headerActions}>
+            <Link
+              href="/profile/edit"
+              className={styles.editButton}
+            >
+              Edit profile
+            </Link>
+
+            <details className={styles.profileMenu}>
+              <summary aria-label="Profile options">
+                <span aria-hidden="true">•••</span>
+              </summary>
+
+              <div className={styles.menuPanel}>
+                <Link href="/saved">Saved posts</Link>
+                <Link href="/network">My network</Link>
+                <Link href="/profile/edit">
+                  Manage visibility
+                </Link>
+              </div>
+            </details>
+          </div>
         </div>
 
         <h1>{profile.display_name}</h1>
@@ -291,32 +307,12 @@ export default function MyProfessionalProfile() {
           {' - Not publicly visible.'}
         </p>
 
-        <div className={styles.ownerActions}>
-          <Link
-            href="/saved"
-            className={styles.previewLink}
-          >
-            Saved posts
-          </Link>
-          <Link
-            href="/profile/edit#images"
-            className={styles.editButton}
-          >
-            Edit images
-          </Link>
 
-          <Link
-            href="/profile/edit"
-            className={styles.previewLink}
-          >
-            Manage visibility
-          </Link>
-        </div>
       </div>
 
       <ProfileContentTabs
         studio={manage(
-          'Your Studio',
+          'Your posts',
           '/create',
           'Manage posts'
         )}

@@ -53,10 +53,7 @@ const ALLOWED_TYPES: Record<string, string> = {
   'image/webp': 'webp',
 };
 
-const MEDIA_TYPES: MediaType[] = [
-  'avatar',
-  'cover',
-];
+
 
 const EMPTY_SELECTION: MediaSelection = {
   file: null,
@@ -71,12 +68,12 @@ export default function IdentityMediaManager({
   const [media, setMedia] =
     useState<MediaItem[]>([]);
 
-  const [avatarSelection, setAvatarSelection] =
+  const [, setAvatarSelection] =
     useState<MediaSelection>({
       ...EMPTY_SELECTION,
     });
 
-  const [coverSelection, setCoverSelection] =
+  const [, setCoverSelection] =
     useState<MediaSelection>({
       ...EMPTY_SELECTION,
     });
@@ -203,13 +200,7 @@ export default function IdentityMediaManager({
   // FILE SELECTION HELPERS
   // ==================================================
 
-  function getSelection(
-    mediaType: MediaType
-  ): MediaSelection {
-    return mediaType === 'avatar'
-      ? avatarSelection
-      : coverSelection;
-  }
+
 
   function getMedia(
     mediaType: MediaType
@@ -286,61 +277,17 @@ export default function IdentityMediaManager({
   }
 
 
-  function selectFile(
-    mediaType: MediaType,
-    file: File | null
-  ) {
-    setMessage('');
-    setSuccess(false);
 
-    if (!file) {
-      updateSelection(
-        mediaType,
-        { file: null }
-      );
-      return;
-    }
 
-    const validationError =
-      validateFile(file);
 
-    if (validationError) {
-      clearSelection(mediaType);
-      setMessage(validationError);
-      return;
-    }
-
-    updateSelection(
-      mediaType,
-      { file }
-    );
-  }
-
-  function formatFileSize(
-    bytes: number
-  ): string {
-
-    if (bytes >= 1024 * 1024) {
-      return (
-        (bytes / (1024 * 1024)).toFixed(2) +
-        ' MiB'
-      );
-    }
-
-    return (
-      Math.max(
-        1,
-        Math.round(bytes / 1024)
-      ) + ' KiB'
-    );
-  }
 
   // ==================================================
   // UPLOAD OR REPLACE IDENTITY MEDIA
   // ==================================================
 
   async function uploadImage(
-    mediaType: MediaType
+    mediaType: MediaType,
+    file: File
   ) {
     if (
       busy ||
@@ -350,8 +297,10 @@ export default function IdentityMediaManager({
       return;
     }
 
-    const selection =
-      getSelection(mediaType);
+    const selection = {
+      file,
+      altText: getMediaLabel(mediaType),
+    };
 
     if (!selection.file) {
       setSuccess(false);
@@ -747,307 +696,197 @@ export default function IdentityMediaManager({
   // RENDER COMPONENT
   // ==================================================
 
+  const avatar = getMedia('avatar');
+  const cover = getMedia('cover');
+
+  function cameraIcon() {
+    return (
+      <svg
+        width="19"
+        height="19"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        aria-hidden="true"
+      >
+        <path d="M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z" />
+        <circle cx="12" cy="13" r="4" />
+      </svg>
+    );
+  }
+
+  const cameraStyle = {
+    position: 'absolute' as const,
+    bottom: 8,
+    right: 8,
+    width: 34,
+    height: 34,
+    display: 'grid',
+    placeItems: 'center',
+    borderRadius: '50%',
+    background: 'rgba(24, 62, 46, .88)',
+    color: '#fff',
+  };
+
   return (
-    <section style={styles.container}>
+    <section aria-label="Profile images">
+      <input
+        ref={coverInput}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        hidden
+        disabled={busy || !ready || loading}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) void uploadImage('cover', file);
+        }}
+      />
 
-      <div style={styles.header}>
+      <input
+        ref={avatarInput}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        hidden
+        disabled={busy || !ready || loading}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) void uploadImage('avatar', file);
+        }}
+      />
 
-        <div>
+      <button
+        type="button"
+        aria-label="Change cover image"
+        disabled={busy || !ready || loading}
+        onClick={() => coverInput.current?.click()}
+        style={{
+          position: 'relative',
+          display: 'block',
+          width: '100%',
+          height: 'clamp(120px, 26vw, 190px)',
+          padding: 0,
+          border: 0,
+          borderRadius: 12,
+          background: '#dce5db',
+          overflow: 'hidden',
+          cursor: 'pointer',
+        }}
+      >
+        {cover?.signedUrl && (
+          <img
+            src={cover.signedUrl}
+            alt=""
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+            }}
+          />
+        )}
 
-          <h3 style={styles.heading}>
-            Profile images
-          </h3>
+        <span style={cameraStyle}>
+          {cameraIcon()}
+        </span>
+      </button>
 
-          <p style={styles.description}>
-            Personalise your professional identity
-            with a profile picture and cover image.
-          </p>
-
-        </div>
-
+      <div style={{
+        display: 'flex',
+        alignItems: 'flex-end',
+        justifyContent: 'space-between',
+        padding: '0 12px',
+        marginTop: -34,
+        position: 'relative',
+        pointerEvents: 'none',
+      }}>
         <button
           type="button"
-          disabled={busy || loading}
-          onClick={() =>
-            setRefreshKey(
-              (previous) => previous + 1
-            )
-          }
-          style={styles.secondaryButton}
+          aria-label="Change profile picture"
+          disabled={busy || !ready || loading}
+          onClick={() => avatarInput.current?.click()}
+          style={{
+            position: 'relative',
+            width: 94,
+            height: 94,
+            padding: 0,
+            border: '4px solid white',
+            borderRadius: '50%',
+            background: '#dce5db',
+            overflow: 'hidden',
+            cursor: 'pointer',
+            pointerEvents: 'auto',
+          }}
         >
-          Refresh images
+          {avatar?.signedUrl && (
+            <img
+              src={avatar.signedUrl}
+              alt=""
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+              }}
+            />
+          )}
+
+          <span style={{
+            ...cameraStyle,
+            bottom: 3,
+            right: 3,
+          }}>
+            {cameraIcon()}
+          </span>
         </button>
 
+        <details style={{
+          pointerEvents: 'auto',
+          fontSize: 12,
+          color: '#526258',
+          paddingBottom: 4,
+        }}>
+          <summary style={{ cursor: 'pointer' }}>
+            Image options
+          </summary>
+
+          {avatar && (
+            <button
+              type="button"
+              disabled={busy || loading || !ready}
+              onClick={() => void removeImage('avatar')}
+              style={styles.secondaryButton}
+            >
+              Remove photo
+            </button>
+          )}
+
+          {cover && (
+            <button
+              type="button"
+              disabled={busy || loading || !ready}
+              onClick={() => void removeImage('cover')}
+              style={styles.secondaryButton}
+            >
+              Remove cover
+            </button>
+          )}
+        </details>
       </div>
 
-      {loading ? (
-        <p style={styles.description}>
-          Loading profile images...
+      {(loading || activeOperation) && (
+        <p role="status" style={styles.helper}>
+          {activeOperation
+            ? 'Updating image...'
+            : 'Loading images...'}
         </p>
-      ) : ready ? (
-        <>
+      )}
 
-          {MEDIA_TYPES.map((mediaType) => {
-
-            const existingMedia =
-              getMedia(mediaType);
-
-            const selection =
-              getSelection(mediaType);
-
-            const isAvatar =
-              mediaType === 'avatar';
-
-            const isUploading =
-              activeOperation ===
-              `upload-${mediaType}`;
-
-            const isRemoving =
-              activeOperation ===
-              `remove-${mediaType}`;
-
-            return (
-              <article
-                key={mediaType}
-                style={styles.mediaCard}
-              >
-
-                <h4 style={styles.subheading}>
-                  {getMediaLabel(mediaType)}
-                </h4>
-
-                <p style={styles.description}>
-                  {isAvatar
-                    ? 'Use a clear professional photograph or personal brand image.'
-                    : 'Use a wide image that represents your professional identity or creative work.'}
-                </p>
-
-                {/* Existing image */}
-
-                <div
-                  style={
-                    isAvatar
-                      ? styles.avatarFrame
-                      : styles.coverFrame
-                  }
-                >
-
-                  {existingMedia?.signedUrl ? (
-                    <img
-                      src={existingMedia.signedUrl}
-                      alt={
-                        existingMedia.alt_text ||
-                        getMediaLabel(mediaType)
-                      }
-                      style={
-                        isAvatar
-                          ? styles.avatarImage
-                          : styles.coverImage
-                      }
-                      onError={() => {
-                        setMedia((previous) =>
-                          previous.map((item) =>
-                            item.id === existingMedia.id
-                              ? {
-                                  ...item,
-                                  signedUrl: null,
-                                }
-                              : item
-                          )
-                        );
-                      }}
-                    />
-                  ) : (
-                    <span style={styles.placeholder}>
-                      {existingMedia
-                        ? 'Image unavailable'
-                        : isAvatar
-                          ? 'No picture'
-                          : 'No cover image'}
-                    </span>
-                  )}
-
-                </div>
-
-                {existingMedia && (
-                  <div style={styles.currentImageActions}>
-
-                    <span style={styles.helper}>
-                      Current {getMediaLabel(
-                        mediaType
-                      ).toLowerCase()}
-                    </span>
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        removeImage(mediaType)
-                      }
-                      style={styles.deleteButton}
-                    >
-                      {isRemoving
-                        ? 'Removing...'
-                        : 'Remove image'}
-                    </button>
-
-                  </div>
-                )}
-
-                {/* Image selection */}
-
-                <label
-                  htmlFor={`identity-${mediaType}-file`}
-                  style={styles.label}
-                >
-                  {existingMedia
-                    ? 'Select replacement image'
-                    : 'Select image'}
-                </label>
-
-                <input
-                  ref={
-                    isAvatar
-                      ? avatarInput
-                      : coverInput
-                  }
-                  id={`identity-${mediaType}-file`}
-                  type="file"
-                  disabled={busy}
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(event) =>
-                    selectFile(
-                      mediaType,
-                      event.target.files?.[0] ||
-                        null
-                    )
-                  }
-                  style={styles.fileInput}
-                />
-
-                {selection.file && (
-                  <div style={styles.previewCard}>
-
-                    <LocalImagePreview
-                      file={selection.file}
-                      mediaType={mediaType}
-                    />
-
-                    <div style={styles.previewDetails}>
-
-                      <strong style={styles.fileName}>
-                        {selection.file.name}
-                      </strong>
-
-                      <p style={styles.helper}>
-                        {formatFileSize(
-                          selection.file.size
-                        )}
-                      </p>
-
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          clearSelection(mediaType)
-                        }
-                        style={styles.secondaryButton}
-                      >
-                        Clear selection
-                      </button>
-
-                    </div>
-
-                  </div>
-                )}
-
-                {/* Accessibility metadata */}
-
-                <label
-                  htmlFor={`identity-${mediaType}-alt`}
-                  style={styles.label}
-                >
-                  Alternative text
-                </label>
-
-                <input
-                  id={`identity-${mediaType}-alt`}
-                  type="text"
-                  disabled={busy}
-                  value={selection.altText}
-                  maxLength={300}
-                  onChange={(event) =>
-                    updateSelection(
-                      mediaType,
-                      {
-                        altText: event.target.value,
-                      }
-                    )
-                  }
-                  placeholder={
-                    isAvatar
-                      ? 'Professional portrait'
-                      : 'Describe your cover image'
-                  }
-                  style={styles.input}
-                />
-
-                <p style={styles.helper}>
-                  Describe the image for visitors
-                  using screen readers.
-                </p>
-
-                <p style={styles.helper}>
-                  {isAvatar
-                    ? 'Recommended dimensions: 800 × 800 pixels.'
-                    : 'Recommended dimensions: 1600 × 500 pixels.'}
-                  {' '}
-                  JPEG, PNG or WebP.
-                  Maximum 10 MiB.
-                </p>
-
-                <button
-                  type="button"
-                  disabled={
-                    busy || !selection.file
-                  }
-                  onClick={() =>
-                    uploadImage(mediaType)
-                  }
-                  style={{
-                    ...styles.primaryButton,
-
-                    opacity:
-                      busy || !selection.file
-                        ? 0.5
-                        : 1,
-                  }}
-                >
-                  {isUploading
-                    ? 'Uploading image...'
-                    : existingMedia
-                      ? `Replace ${getMediaLabel(
-                          mediaType
-                        ).toLowerCase()}`
-                      : `Upload ${getMediaLabel(
-                          mediaType
-                        ).toLowerCase()}`}
-                </button>
-
-              </article>
-            );
-          })}
-
-        </>
-      ) : (
+      {!loading && !ready && (
         <button
           type="button"
           disabled={busy}
-          onClick={() =>
-            setRefreshKey(
-              (previous) => previous + 1
-            )
-          }
+          onClick={() => setRefreshKey(value => value + 1)}
           style={styles.secondaryButton}
         >
           Retry loading images
@@ -1057,66 +896,14 @@ export default function IdentityMediaManager({
       {message && (
         <p
           role={success ? 'status' : 'alert'}
-          style={
-            success
-              ? styles.successMessage
-              : styles.errorMessage
-          }
+          style={success
+            ? styles.successMessage
+            : styles.errorMessage}
         >
           {message}
         </p>
       )}
-
-      <p style={styles.helper}>
-        Profile images are saved independently
-        of your profile information. They are
-        stored privately and become eligible
-        for public access only when your
-        professional profile is public.
-      </p>
-
     </section>
-  );
-}
-
-// ==================================================
-// LOCAL IMAGE PREVIEW COMPONENT
-// ==================================================
-
-function LocalImagePreview({
-  file,
-  mediaType,
-}: {
-  file: File;
-  mediaType: MediaType;
-}) {
-  const imageRef = useRef<HTMLImageElement>(null);
-
-  useEffect(() => {
-    const image = imageRef.current;
-
-    if (!image) return;
-
-    const url = URL.createObjectURL(file);
-
-    image.src = url;
-
-    return () => {
-      image.removeAttribute('src');
-      URL.revokeObjectURL(url);
-    };
-  }, [file]);
-
-  return (
-    <img
-      ref={imageRef}
-      alt="Selected image preview"
-      style={
-        mediaType === 'avatar'
-          ? styles.avatarPreview
-          : styles.coverPreview
-      }
-    />
   );
 }
 
@@ -1129,8 +916,8 @@ const styles = {
     backgroundColor: '#fafaf7',
     border: '1px solid #d3d8d0',
     borderRadius: '16px',
-    padding: '24px',
-    marginTop: '24px',
+    padding: '12px',
+    marginTop: '12px',
   },
   header: {
     display: 'flex',
@@ -1138,17 +925,17 @@ const styles = {
     alignItems: 'flex-start',
     flexWrap: 'wrap' as const,
     gap: '16px',
-    marginBottom: '24px',
+    marginBottom: '12px',
   },
   heading: {
     color: '#18241e',
-    fontSize: '23px',
+    fontSize: '17px',
     fontWeight: 600,
     marginBottom: '10px',
   },
   subheading: {
     color: '#18241e',
-    fontSize: '19px',
+    fontSize: '15px',
     fontWeight: 600,
     marginBottom: '12px',
   },
@@ -1162,12 +949,12 @@ const styles = {
     backgroundColor: '#ffffff',
     border: '1px solid #d3d8d0',
     borderRadius: '12px',
-    padding: '24px',
+    padding: '12px',
     marginBottom: '20px',
   },
   avatarFrame: {
-    width: '140px',
-    height: '140px',
+    width: '100px',
+    height: '100px',
     borderRadius: '50%',
     backgroundColor: '#dce7df',
     border: '4px solid #edf2ed',
@@ -1175,11 +962,11 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    margin: '20px 0',
+    margin: '8px 0',
   },
   coverFrame: {
     width: '100%',
-    height: '200px',
+    height: '160px',
     borderRadius: '12px',
     overflow: 'hidden',
     background:
@@ -1187,7 +974,7 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    margin: '20px 0',
+    margin: '8px 0',
     color: '#ffffff',
   },
   avatarImage: {

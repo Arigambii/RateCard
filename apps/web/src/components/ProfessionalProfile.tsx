@@ -525,7 +525,7 @@ export default function ProfessionalProfile({
 
       {/* Main navigation */}
 
-      <header style={styles.header}>
+      {!ownerMode && (<header style={styles.header}>
         <PublicProfileBackButton />
 
         <Link
@@ -555,7 +555,7 @@ export default function ProfessionalProfile({
         </div>
         )}
 
-      </header>
+      </header>)}
 
       <section style={styles.content} className={socialStyles.profileContent}>
 
@@ -589,11 +589,12 @@ export default function ProfessionalProfile({
 
           </div>
 
-          <div style={styles.profileBody} className={socialStyles.identityBody}>
+          <div style={styles.profileBody} className={`${socialStyles.identityBody} ${socialStyles.compactIdentity}`}>
 
             {/* Profile picture */}
 
-            <div style={styles.avatar}>
+            <div className={socialStyles.profileHeaderRow}>
+<div style={styles.avatar}>
 
               {avatar ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
@@ -617,6 +618,48 @@ export default function ProfessionalProfile({
 
             </div>
 
+  <div className={socialStyles.headerActions}>
+    {ownerMode && (
+      <Link
+        href="/profile/edit"
+        className={socialStyles.editButton}
+      >
+        Edit profile
+      </Link>
+    )}
+
+    <details className={socialStyles.profileMenu}>
+      <summary aria-label="Profile options">
+        <span aria-hidden="true">•••</span>
+      </summary>
+
+      <div className={socialStyles.menuPanel}>
+        <button
+                type="button"
+                onClick={shareProfile}
+                style={styles.secondaryButton}
+              >
+                Share profile
+              </button>
+
+        {ownerMode && (
+          <>
+            <Link href="/create">Manage posts</Link>
+            <Link href="/saved">Saved posts</Link>
+            <Link href="/network">My network</Link>
+            <Link href={`/u/${encodeURIComponent(profile.handle)}?view=public`}>
+              Preview profile
+            </Link>
+            <Link href="/profile/edit">
+              Profile settings
+            </Link>
+          </>
+        )}
+      </div>
+    </details>
+  </div>
+</div>
+
             {/* Professional details */}
 
             <div style={styles.profileTop}>
@@ -637,37 +680,26 @@ export default function ProfessionalProfile({
                   @{profile.handle}
                 </p>
 
+{profile.headline && (
+                  <p style={styles.headline}>
+                    {profile.headline}
+                  </p>
+                )}
+
+                {location && (
+                  <p style={styles.location}>
+                    {location}
+                  </p>
+                )}
+
+
+
+                {profile.bio && (
+                  <p style={styles.bio}>{profile.bio.trim()}</p>
+                )}
+
               <>
-                  {ownerMode && (
-                    <div className={socialStyles.ownerActions}>
-          <Link
-            href="/saved"
-            className={socialStyles.previewLink}
-          >
-            Saved posts
-          </Link>
-                      <Link
-                        href="/profile/edit"
-                        className={socialStyles.editButton}
-                      >
-                        Edit profile
-                      </Link>
 
-                      <Link
-                        href="/profile/edit#images"
-                        className={socialStyles.editButton}
-                      >
-                        Edit images
-                      </Link>
-
-                      <Link
-                        href={`/u/${encodeURIComponent(profile.handle)}?view=public`}
-                        className={socialStyles.previewLink}
-                      >
-                        Preview profile
-                      </Link>
-                    </div>
-                  )}
 
                   <>
                   <>
@@ -728,19 +760,32 @@ export default function ProfessionalProfile({
                 </>
 
 
-                {profile.headline && (
-                  <p style={styles.headline}>
-                    {profile.headline}
-                  </p>
-                )}
 
-                {location && (
-                  <p style={styles.location}>
-                    {location}
-                  </p>
-                )}
 
-                <div
+              </div>
+
+
+
+            </div>
+
+            {shareMessage && (
+              <p
+                role="status"
+                style={styles.shareMessage}
+              >
+                {shareMessage}
+              </p>
+            )}
+
+          </div>
+
+        </div>
+
+        <ProfileContentTabs
+          key={profile.identity_id}
+          overview={
+            <>
+<div
                   style={{
                     ...styles.availability,
 
@@ -766,50 +811,9 @@ export default function ProfessionalProfile({
                   )}
 
                 </div>
-
-              </div>
-
-              <button
-                type="button"
-                onClick={shareProfile}
-                style={styles.secondaryButton}
-              >
-                Share profile
-              </button>
-
-            </div>
-
-            {shareMessage && (
-              <p
-                role="status"
-                style={styles.shareMessage}
-              >
-                {shareMessage}
-              </p>
-            )}
-
-          </div>
-
-        </div>
-
-        <ProfileContentTabs
-          key={profile.identity_id}
-          overview={
-            <>
               {/* Professional biography */}
 
-        <section style={styles.card}>
 
-          <h2 style={styles.sectionHeading}>
-            About
-          </h2>
-
-          <p style={styles.bio}>
-            {profile.bio ||
-              'This professional has not added a biography yet.'}
-          </p>
-
-        </section>
 
         {/* Professional expertise */}
 
@@ -882,20 +886,19 @@ export default function ProfessionalProfile({
           }
           studio={
             <>
-              {ownerMode && (
-                <div className={socialStyles.tabOwnerActions}>
-                  <Link
-                    href="/create"
-                    className={socialStyles.editButton}
-                  >
-                    + Post / Manage Studio
-                  </Link>
-                </div>
-              )}
+
 
               <PublicStudio
-              handle={profile.handle}
-            />
+                handle={profile.handle}
+                identityId={profile.identity_id}
+                author={{
+                  handle: profile.handle,
+                  display_name: profile.display_name,
+                  verification_tier: profile.verification_tier,
+                  avatar_path: avatar?.storage_path ?? null,
+                  avatar_url: avatar?.signedUrl ?? null,
+                }}
+              />
             </>
           }
           portfolio={
@@ -906,7 +909,7 @@ export default function ProfessionalProfile({
                     href="/portfolio"
                     className={socialStyles.editButton}
                   >
-                    + Project / Manage portfolio
+                    Manage portfolio
                   </Link>
                 </div>
               )}
@@ -1111,10 +1114,10 @@ const styles = {
 
   avatar: {
     position: 'relative' as const,
-    marginTop: '-88px',
+    marginTop: '0',
     overflow: 'hidden' as const,
-    width: '120px',
-    height: '120px',
+    width: '88px',
+    height: '88px',
     borderRadius: '50%',
     border: '5px solid #ffffff',
     backgroundColor: '#dce7df',
@@ -1124,7 +1127,7 @@ const styles = {
     color: '#183e2e',
     fontSize: '38px',
     fontWeight: 600,
-    marginBottom: '20px',
+    marginBottom: '0',
   },
 
   avatarImage: {
@@ -1144,7 +1147,7 @@ const styles = {
   },
 
   name: {
-    fontSize: 'clamp(28px, 5vw, 38px)',
+    fontSize: 'clamp(21px, 4vw, 25px)',
     fontWeight: 600,
     lineHeight: '1.2',
     overflowWrap: 'anywhere' as const,
@@ -1158,8 +1161,8 @@ const styles = {
   },
 
   headline: {
-    fontSize: '20px',
-    marginTop: '14px',
+    fontSize: '14px',
+    marginTop: '8px',
     lineHeight: '1.5',
     overflowWrap: 'anywhere' as const,
   },
@@ -1215,10 +1218,10 @@ const styles = {
   },
 
   bio: {
-    fontSize: '16px',
-    color: '#526258',
-    lineHeight: '1.8',
-    marginTop: '20px',
+    fontSize: '14px',
+    color: '#18241e',
+    lineHeight: '1.55',
+    marginTop: '8px',
     whiteSpace: 'pre-wrap' as const,
     overflowWrap: 'anywhere' as const,
   },
