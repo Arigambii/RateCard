@@ -20,9 +20,8 @@ const tabs: {
   key: Tab;
   label: string;
 }[] = [
-  { key: 'studio', label: 'Studio' },
+  { key: 'studio', label: 'Posts' },
   { key: 'portfolio', label: 'Portfolio' },
-  { key: 'platforms', label: 'Platforms' },
   { key: 'rates', label: 'Rate card' },
   { key: 'overview', label: 'About' },
 ];
@@ -66,6 +65,7 @@ export default function ProfileContentTabs(
         }
       >
         {props[active]}
+        {active === 'overview' && props.platforms}
       </div>
     </div>
   );

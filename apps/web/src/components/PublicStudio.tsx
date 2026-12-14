@@ -1,6 +1,7 @@
 'use client';
 
-import ReportLink from './ReportLink';
+import StudioPost from './StudioPost';
+import type { TimelinePost } from '../lib/studio';
 
 
 import {
@@ -9,56 +10,45 @@ import {
 } from 'react';
 
 import { supabase } from '../lib/supabase';
-import StudioMedia from './StudioMedia';
-import StudioEngagement from './StudioEngagement';
+
+
 
 import styles from './SocialProfile.module.css';
 
-type Post = {
-  post_id: string;
-  identity_id: string;
-  body: string;
-  post_type: string;
-  audience: 'public' | 'connections' | 'private';
-  published_at: string;
-  edited_at: string | null;
+type Post = Omit<TimelinePost, 'author'>;
+
+type ProfileAuthor = TimelinePost['author'];
+
+type Props = {
+  handle: string;
+  identityId: string;
+  author: ProfileAuthor;
 };
 
 const PAGE_SIZE = 24;
 
-const labels: Record<string, string> = {
-  general: '',
-  work_in_progress: 'Work in progress',
-  experiment: 'Experiment',
-  inspiration: 'Inspiration',
-  achievement: 'Achievement',
-  question: 'Question',
-};
 
-export default function PublicStudio({
-  handle,
-}: {
-  handle: string;
-}) {
+
+export default function PublicStudio(props: Props) {
   return (
     <StudioContent
-      key={handle}
-      handle={handle}
+      key={`${props.identityId}:${props.handle}`}
+      {...props}
     />
   );
 }
-
 function StudioContent({
   handle,
-}: {
-  handle: string;
-}) {
+  identityId,
+  author,
+}: Props) {
   const [posts, setPosts] =
     useState<Post[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [offset, setOffset] = useState(0);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -114,7 +104,11 @@ function StudioContent({
           throw new Error('Invalid Studio response.');
         }
 
-        setPosts(data as Post[]);
+        setPosts(
+          (data as Post[]).filter(
+            (post) => post.identity_id === identityId
+          )
+        );
 
       } catch {
         if (active && current === generation) {
@@ -201,12 +195,12 @@ function StudioContent({
 
       window.removeEventListener('focus', onFocus);
     };
-  }, [handle, offset]);
+  }, [handle, identityId, offset, revision]);
 
   if (loading) {
     return (
       <p className={styles.studioEmpty} role="status">
-        Loading Studio...
+        Loading posts...
       </p>
     );
   }
@@ -233,62 +227,14 @@ function StudioContent({
       )}
 
       {posts.map((post) => (
-        <article
+        <StudioPost
           key={post.post_id}
-          className={styles.studioPost}
-        >
-          <div className={styles.postMeta}>
-            <span>@{handle}</span>
-
-            <time dateTime={post.published_at}>
-              {new Date(
-                post.published_at
-              ).toLocaleDateString()}
-            </time>
-
-            {post.edited_at && (
-              <span>Edited</span>
-            )}
-
-            {post.audience !== 'public' && (
-              <span>
-                {post.audience === 'private'
-                  ? 'Only me'
-                  : 'Connections'}
-              </span>
-            )}
-          </div>
-
-          {labels[post.post_type] && (
-            <span className={styles.postCategory}>
-              {labels[post.post_type]}
-            </span>
-          )}
-
-          {post.body && (
-            <p className={styles.postBody}>
-              {post.body}
-            </p>
-          )}
-
-          <StudioMedia postId={post.post_id} />
-
-        <>
-                  <StudioEngagement postId={post.post_id} />
-
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                    paddingTop: 4,
-                  }}>
-                    <ReportLink
-                      type="studio_post"
-                      id={post.post_id}
-                      compact
-                    />
-                  </div>
-                </>
-        </article>
+          onChanged={() => setRevision((value) => value + 1)}
+          post={{
+            ...post,
+            author,
+          }}
+        />
       ))}
 
       {(offset > 0 || posts.length === PAGE_SIZE) && (

@@ -221,10 +221,21 @@ function PostAttachments({
     return null;
   }
 
+  const visualCount = media.filter(
+    (item) =>
+      item.media_type === 'image' ||
+      item.media_type === 'video'
+  ).length;
+
+  const multiVisual = visualCount > 1;
+
   return (
     <div
       ref={mediaContainer}
-      className={styles.mediaCollection}
+      className={[
+        styles.mediaCollection,
+        multiVisual ? styles.mediaGrid : '',
+      ].filter(Boolean).join(' ')}
       inert={mediaConcealed}
       aria-hidden={mediaConcealed}
       style={{
@@ -236,7 +247,12 @@ function PostAttachments({
       {media.map((item) => (
         <div
           key={item.media_id}
-          className={styles.mediaItem}
+          className={[
+            styles.mediaItem,
+            item.media_type === 'audio'
+              ? styles.mediaAudioItem
+              : styles.mediaVisualItem,
+          ].join(' ')}
         >
           {item.media_type === 'image' && (
             <a
