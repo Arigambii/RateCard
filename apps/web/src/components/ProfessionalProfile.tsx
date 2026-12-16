@@ -3,7 +3,19 @@
 import ReportLink from './ReportLink';
 
 
-import ProfileContentTabs from './ProfileContentTabs';
+import ProfileContentTabs, {
+  type ProfileTab,
+} from './ProfileContentTabs';
+
+import CreatorCampaignWorkspace from '../app/(workspace)/portfolio/CreatorCampaignWorkspace';
+
+import {
+  getMyCampaignClaims,
+} from '../lib/campaignParticipation';
+
+import {
+  getMyManualCampaigns,
+} from '../lib/manualCampaigns';
 import PublicStudio from './PublicStudio';
 import socialStyles from './SocialProfile.module.css';
 
@@ -124,6 +136,106 @@ export default function ProfessionalProfile({
 }) {
   const params = useParams<{ handle: string }>();
   const handle = ownerHandle ?? params.handle;
+
+  const [activeTab, setActiveTab] =
+    useState<ProfileTab>('studio');
+
+  const [campaignCount, setCampaignCount] =
+    useState<number | null>(null);
+
+  const [campaignRevision, setCampaignRevision] =
+    useState(0);
+
+  useEffect(() => {
+    if (!ownerMode) return;
+
+    let active = true;
+    let generation = 0;
+    let timer: number | undefined;
+
+    async function loadCount() {
+      const current = ++generation;
+
+      try {
+        const { data, error } =
+          await supabase.auth.getSession();
+
+        if (error || !data.session) {
+          throw new Error('Session unavailable.');
+        }
+
+        const session = {
+          user: { id: data.session.user.id },
+          access_token: data.session.access_token,
+        };
+
+        // Retrieve the server-side total, not the
+        // number of items on the current page.
+        const [result, manualResult] = await Promise.all([
+          getMyCampaignClaims(session, 1, 0),
+          getMyManualCampaigns(session, 1, 0),
+        ]);
+
+        if (
+          active &&
+          current === generation &&
+          document.visibilityState === 'visible'
+        ) {
+          setCampaignCount(
+            result.total + manualResult.active_total,
+          );
+        }
+      } catch {
+        if (active && current === generation) {
+          setCampaignCount(null);
+        }
+      }
+    }
+
+    function schedule() {
+      generation += 1;
+      window.clearTimeout(timer);
+
+      if (document.visibilityState === 'visible') {
+        timer = window.setTimeout(
+          () => void loadCount(),
+          50,
+        );
+      }
+    }
+
+    const { data: { subscription } } =
+      supabase.auth.onAuthStateChange(event => {
+        if (event === 'INITIAL_SESSION') return;
+
+        setCampaignCount(null);
+        schedule();
+      });
+
+    function visibilityChanged() {
+      setCampaignCount(null);
+      schedule();
+    }
+
+    document.addEventListener(
+      'visibilitychange',
+      visibilityChanged,
+    );
+
+    schedule();
+
+    return () => {
+      active = false;
+      generation += 1;
+      window.clearTimeout(timer);
+      subscription.unsubscribe();
+
+      document.removeEventListener(
+        'visibilitychange',
+        visibilityChanged,
+      );
+    };
+  }, [ownerMode, handle, campaignRevision]);
 
   const [profile, setProfile] =
     useState<PublicProfile | null>(null);
@@ -706,6 +818,23 @@ export default function ProfessionalProfile({
                     <SocialRelationship
           key={profile.identity_id + '-social'}
           identityId={profile.identity_id}
+          campaignCount={ownerMode ? campaignCount : undefined}
+          onCampaignsClick={
+            ownerMode
+              ? () => {
+                  setActiveTab('campaigns');
+
+                  window.requestAnimationFrame(() => {
+                    document
+                      .getElementById('profile-sections')
+                      ?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start',
+                      });
+                  });
+                }
+              : undefined
+          }
         />
 
                     {!ownerMode && (
@@ -781,8 +910,24 @@ export default function ProfessionalProfile({
 
         </div>
 
+        <div
+          id="profile-sections"
+          style={{ scrollMarginTop: 80 }}
+        >
         <ProfileContentTabs
           key={profile.identity_id}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          campaigns={
+            ownerMode ? (
+              <CreatorCampaignWorkspace
+                key={profile.identity_id}
+                onCountChange={() =>
+                  setCampaignRevision(value => value + 1)
+                }
+              />
+            ) : undefined
+          }
           overview={
             <>
 <div
@@ -959,6 +1104,7 @@ export default function ProfessionalProfile({
             </>
           }
         />
+        </div>
 
 
         <>

@@ -38,24 +38,28 @@ const initialState: State = {
   error: '',
 };
 
-export default function SocialRelationship({
-  identityId,
-}: {
+type RelationshipProps = {
   identityId: string;
-}) {
+  campaignCount?: number | null;
+  onCampaignsClick?: () => void;
+};
+
+export default function SocialRelationship(
+  props: RelationshipProps
+) {
   return (
     <RelationshipControls
-      key={identityId}
-      identityId={identityId}
+      key={props.identityId}
+      {...props}
     />
   );
 }
 
 function RelationshipControls({
   identityId,
-}: {
-  identityId: string;
-}) {
+  campaignCount,
+  onCampaignsClick,
+}: RelationshipProps) {
   const [state, setState] =
     useState<State>(initialState);
 
@@ -362,6 +366,34 @@ function RelationshipControls({
             </>
           )}
         </div>
+        {relationship.is_self && onCampaignsClick && (
+          <div>
+            <button
+              type="button"
+              onClick={onCampaignsClick}
+              style={{
+                display: 'flex',
+                flexDirection: 'row',
+                alignItems: 'baseline',
+                gap: 4,
+                whiteSpace: 'nowrap',
+                padding: 0,
+                border: 0,
+                background: 'transparent',
+                color: 'inherit',
+                font: 'inherit',
+                cursor: 'pointer',
+              }}
+            >
+              <strong>
+                {campaignCount == null
+                  ? '—'
+                  : campaignCount.toLocaleString()}
+              </strong>
+              <span>Campaigns</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {state.error && (

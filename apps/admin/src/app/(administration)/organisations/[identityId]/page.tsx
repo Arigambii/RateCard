@@ -1,3 +1,4 @@
+import OrganisationActivationPanel from '@/components/OrganisationActivationPanel';
 import IdentityVerificationPanel from '@/components/IdentityVerificationPanel';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -151,6 +152,8 @@ export default async function OrganisationDetailsPage({
       </div>
 
       <IdentityVerificationPanel identityId={identityId} />
+
+      <OrganisationActivationPanel identityId={identityId} />
 
       <OrganisationMetrics
         metrics={[
