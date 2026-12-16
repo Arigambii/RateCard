@@ -623,6 +623,10 @@ export default function WorkspaceLayout({
 
 
 
+          <Link href="/organisations">
+            My organisations
+          </Link>
+
           <Link href="/profile/edit">
             Edit profile
           </Link>

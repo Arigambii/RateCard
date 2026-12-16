@@ -3,7 +3,9 @@ import { supabase, createBoundSupabase } from './supabase';
 export type MediaBucket =
   | 'identity-media'
   | 'portfolio-media'
-  | 'studio-media';
+  | 'studio-media'
+  | 'campaign-media'
+  | 'creator-campaign-media';
 
 type CacheEntry = {
   url: string;
