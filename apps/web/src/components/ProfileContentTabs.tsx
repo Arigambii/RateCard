@@ -7,30 +7,49 @@ import {
 
 import styles from './SocialProfile.module.css';
 
-type Tab =
+export type ProfileTab =
   | 'studio'
+  | 'campaigns'
   | 'portfolio'
-  | 'platforms'
-  | 'rates'
-  | 'overview';
+  | 'rates';
 
-type Props = Record<Tab, ReactNode>;
+type Props = {
+  studio: ReactNode;
+  campaigns?: ReactNode;
+  portfolio: ReactNode;
+  rates: ReactNode;
+  overview: ReactNode;
+  platforms: ReactNode;
+  activeTab?: ProfileTab;
+  onTabChange?: (tab: ProfileTab) => void;
+};
 
-const tabs: {
-  key: Tab;
-  label: string;
-}[] = [
-  { key: 'studio', label: 'Posts' },
-  { key: 'portfolio', label: 'Portfolio' },
-  { key: 'rates', label: 'Rate card' },
-  { key: 'overview', label: 'About' },
-];
+export default function ProfileContentTabs(props: Props) {
+  const [localTab, setLocalTab] =
+    useState<ProfileTab>('studio');
 
-export default function ProfileContentTabs(
-  props: Props
-) {
-  const [active, setActive] =
-    useState<Tab>('studio');
+  const tabs: { key: ProfileTab; label: string }[] = [
+    { key: 'studio', label: 'Posts' },
+    ...(props.campaigns
+      ? [{ key: 'campaigns' as const, label: 'Campaigns' }]
+      : []),
+    { key: 'portfolio', label: 'Portfolio' },
+    { key: 'rates', label: 'Rate card' },
+  ];
+
+  const requested = props.activeTab ?? localTab;
+
+  const active = tabs.some(tab => tab.key === requested)
+    ? requested
+    : 'studio';
+
+  function select(tab: ProfileTab) {
+    if (props.onTabChange) {
+      props.onTabChange(tab);
+    } else {
+      setLocalTab(tab);
+    }
+  }
 
   return (
     <div className={styles.contentTabs}>
@@ -38,7 +57,7 @@ export default function ProfileContentTabs(
         className={styles.tabBar}
         aria-label="Professional profile sections"
       >
-        {tabs.map((tab) => (
+        {tabs.map(tab => (
           <button
             type="button"
             key={tab.key}
@@ -48,7 +67,7 @@ export default function ProfileContentTabs(
                 ? styles.activeTab
                 : styles.tab
             }
-            onClick={() => setActive(tab.key)}
+            onClick={() => select(tab.key)}
           >
             {tab.label}
           </button>
@@ -59,13 +78,27 @@ export default function ProfileContentTabs(
         key={active}
         className={styles.tabContent}
         aria-label={
-          tabs.find((tab) =>
-            tab.key === active
-          )?.label
+          tabs.find(tab => tab.key === active)?.label
         }
       >
         {props[active]}
-        {active === 'overview' && props.platforms}
+
+        {active === 'portfolio' && (
+          <details style={{ marginTop: 16 }}>
+            <summary
+              style={{
+                cursor: 'pointer',
+                fontSize: 13,
+                color: '#236344',
+              }}
+            >
+              Professional details
+            </summary>
+
+            {props.overview}
+            {props.platforms}
+          </details>
+        )}
       </div>
     </div>
   );

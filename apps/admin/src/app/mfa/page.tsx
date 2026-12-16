@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase';
 import { signOut } from '../login/actions';
 import { verifyMfa } from './actions';
+import EnrollmentForm from './EnrollmentForm';
 
 export const dynamic = 'force-dynamic';
 
@@ -128,11 +129,7 @@ export default async function MfaPage({
             </button>
           </form>
         ) : (
-          <div className="error-message" role="alert">
-            No verified authenticator is enrolled.
-            Administrative access requires secure
-            MFA enrollment.
-          </div>
+          <EnrollmentForm actorId={user.id} />
         )}
 
         <form action={signOut} className="login-form">
