@@ -66,7 +66,7 @@ export default function VerificationBadge({
              4.5 11.5 5.4 5.4 11.5 4.5Z"
           fill={`url(#${gradientId})`}
           stroke={colors.border}
-          strokeWidth="0.8"
+          strokeWidth={normalized === "platinum" ? 1.6 : 0.8}
         />
 
         <path

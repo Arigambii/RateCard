@@ -38,9 +38,9 @@ export const verificationColors = {
     border: "#986B15",
   },
   platinum: {
-    light: "#F0F3F8",
-    middle: "#A6ADB9",
-    dark: "#748093",
-    border: "#677488",
+    light: "#438367",
+    middle: "#236344",
+    dark: "#183E2E",
+    border: "#D4A72C",
   },
 } as const;

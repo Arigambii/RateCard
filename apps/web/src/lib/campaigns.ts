@@ -1,4 +1,5 @@
 import { createBoundSupabase } from './supabase';
+import { normaliseCampaignHashtags } from './campaignInput';
 import {
   assertMutationSession,
   sessionMutation,
@@ -28,6 +29,7 @@ export interface CampaignSummary {
 
 export interface CampaignDetails extends CampaignSummary {
   campaign_reference: string;
+  short_reference?: string;
   description: string | null;
   brand_name: string | null;
   brand_identity_id: string | null;
@@ -136,6 +138,13 @@ function isCampaignDetails(
   return summary &&
     typeof value.campaign_reference === 'string' &&
     /^RC-[A-F0-9]{32}$/.test(value.campaign_reference) &&
+    (
+      value.short_reference === undefined ||
+      (
+        typeof value.short_reference === 'string' &&
+        /^[A-HJ-NP-Z2-9]{3}-[A-HJ-NP-Z2-9]{3}$/.test(value.short_reference)
+      )
+    ) &&
     nullableString(value.description) &&
     nullableString(value.brand_name) &&
     (
@@ -177,7 +186,7 @@ function campaignParameters(input: CampaignInput) {
   return {
     p_name: input.name.trim(),
     p_description: optional(input.description),
-    p_hashtag: optional(input.hashtag),
+    p_hashtag: normaliseCampaignHashtags(input.hashtag),
     p_brand_name: optional(input.brandName),
     p_start_date: optional(input.startDate),
     p_end_date: optional(input.endDate),

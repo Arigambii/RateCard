@@ -44,8 +44,8 @@ export function VerificationBadge({
              11.5 27.5 5.4 26.6 4.5 20.5 1 16
              4.5 11.5 5.4 5.4 11.5 4.5Z"
           fill={color}
-          stroke={tier === "platinum" ? "#717B8D" : color}
-          strokeWidth="0.8"
+          stroke={tier === "platinum" ? "#D4A72C" : color}
+          strokeWidth={tier === "platinum" ? 1.6 : 0.8}
         />
         <path
           d="m9.5 16 4.5 4.5 8.5-9"
