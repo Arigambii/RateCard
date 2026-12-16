@@ -1,4 +1,5 @@
 import { createBoundSupabase } from './supabase';
+import { normaliseCampaignHashtags } from './campaignInput';
 
 import {
   assertMutationSession,
@@ -17,7 +18,7 @@ export type ManualCampaign = {
   start_date: string | null;
   end_date: string | null;
   show_dates: boolean;
-  visibility: 'private';
+  visibility: 'private' | 'public';
   status: 'draft' | 'published' | 'archived';
   version: number;
   created_at: string;
@@ -119,7 +120,7 @@ function parseCampaign(value: unknown): ManualCampaign {
     !(value.start_date === null || isDate(value.start_date)) ||
     !(value.end_date === null || isDate(value.end_date)) ||
     typeof value.show_dates !== 'boolean' ||
-    value.visibility !== 'private' ||
+    (value.visibility !== 'private' && value.visibility !== 'public') ||
     (
       value.status !== 'draft' &&
       value.status !== 'published' &&
@@ -194,11 +195,7 @@ function normaliseInput(input: ManualCampaignInput) {
     );
   }
 
-  const hashtag = optionalText(input.hashtag, 101);
-
-  if (hashtag && !/^#[\p{L}\p{N}_]{1,100}$/u.test(hashtag)) {
-    throw new Error('Enter a valid hashtag beginning with #.');
-  }
+  const hashtag = normaliseCampaignHashtags(input.hashtag);
 
   const startDate = input.startDate?.trim() || null;
   const endDate = input.endDate?.trim() || null;
@@ -372,7 +369,7 @@ export async function createManualCampaign(
 ): Promise<ManualCampaign> {
   const result = await sessionMutation<unknown>(
     session,
-    'create_manual_campaign',
+    'create_public_manual_campaign',
     normaliseInput(input),
   );
 

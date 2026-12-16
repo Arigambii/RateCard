@@ -52,7 +52,7 @@ export interface ClaimCampaignInput {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const REFERENCE_PATTERN = /^RC-[A-F0-9]{32}$/;
+import { normaliseCampaignReference } from "./campaignInput";
 
 const PARTICIPATION_STATUSES: readonly string[] = [
   "pending",
@@ -322,17 +322,13 @@ export async function claimCampaign(
   session: MutationSession,
   input: ClaimCampaignInput,
 ): Promise<CampaignParticipation> {
-  const reference = input.reference.trim().toUpperCase();
-
-  if (!REFERENCE_PATTERN.test(reference)) {
-    throw new Error("Enter a valid campaign reference.");
-  }
+  const reference = normaliseCampaignReference(input.reference);
 
   const expected = { ...session };
 
   const result = await sessionMutation<unknown>(
     expected,
-    "claim_campaign",
+    "claim_public_campaign",
     {
       p_campaign_reference: reference,
       p_creator_role: normaliseOptionalText(
