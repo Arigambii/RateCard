@@ -215,10 +215,10 @@ export default function ManualCampaignEditor({
       {expanded && (
         <>
           <label>
-            Campaign hashtag
+            Campaign hashtags
             <input
-              maxLength={101}
-              placeholder="#CampaignName"
+              maxLength={1019}
+              placeholder="#CampaignName #Fashion"
               value={form.hashtag}
               disabled={disabled}
               onChange={event =>
@@ -284,7 +284,7 @@ export default function ManualCampaignEditor({
       )}
 
       <p className={styles.muted}>
-        Private experience. Not organisation-accredited.
+        Public experience. Not organisation-accredited.
       </p>
 
       <div className={styles.actions}>

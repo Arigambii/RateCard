@@ -12,6 +12,7 @@ import { supabase } from '../../../lib/supabase';
 
 import {
   assertMutationSession,
+  sessionMutation,
   type MutationSession,
 } from '../../../lib/sessionMutation';
 
@@ -507,6 +508,28 @@ export default function CreatorCampaignWorkspace({
     );
   }
 
+  function publishExisting(
+    kind: 'manual' | 'linked',
+    id: string,
+    version: number,
+  ) {
+    if (!window.confirm(
+      'Publish this campaign experience and its images on your profile?'
+    )) return;
+
+    void runMutation(async session => {
+      await sessionMutation(
+        session,
+        'publish_creator_campaign_experience',
+        {
+          p_kind: kind,
+          p_id: id,
+          p_expected_version: version,
+        }
+      );
+    }, 'Campaign experience published.');
+  }
+
   function withdraw(item: CampaignParticipation) {
     if (item.status !== 'pending') return;
 
@@ -727,8 +750,9 @@ export default function CreatorCampaignWorkspace({
 
             <p className={styles.muted}>
               Enter the reference provided by your campaign
-              organiser. Your request stays private while
-              awaiting approval.
+              organiser. Your request stays private while awaiting approval.
+              Once accredited, your contribution and images can appear
+              on your public profile for public campaigns.
             </p>
 
             <label>
@@ -738,7 +762,7 @@ export default function CreatorCampaignWorkspace({
                 maxLength={35}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="RC-..."
+                placeholder="R7K-C28"
                 value={form.reference}
                 disabled={disabled}
                 onChange={event => setForm(previous => ({
@@ -900,6 +924,17 @@ export default function CreatorCampaignWorkspace({
                     Edit
                   </button>
 
+                  {item.visibility === 'private' && item.status === 'published' && (
+                    <button
+                      type="button"
+                      className={styles.textButton}
+                      disabled={disabled}
+                      onClick={() => publishExisting('manual', item.id, item.version)}
+                    >
+                      Publish on profile
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     className={styles.textButton}
@@ -1022,6 +1057,21 @@ export default function CreatorCampaignWorkspace({
                   <p className={styles.contribution}>
                     {item.contribution_description}
                   </p>
+                )}
+
+                {item.status === 'accredited' &&
+                  item.accreditation_valid &&
+                  item.campaign_status === 'published' &&
+                  item.campaign_visibility === 'public' &&
+                  item.visibility === 'private' && (
+                    <button
+                      type="button"
+                      className={styles.textButton}
+                      disabled={disabled}
+                      onClick={() => publishExisting('linked', item.id, item.version)}
+                    >
+                      Publish on profile
+                    </button>
                 )}
 
                 {item.status === 'pending' && (

@@ -5,7 +5,8 @@ import { sameSession, type SessionIdentity } from './sessionLifecycle';
 type MediaBucket =
   | 'identity-media'
   | 'portfolio-media'
-  | 'studio-media';
+  | 'studio-media'
+  | 'creator-campaign-media';
 
 export async function captureMediaSession():
   Promise<SessionIdentity> {

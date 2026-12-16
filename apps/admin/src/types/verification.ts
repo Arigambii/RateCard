@@ -61,7 +61,7 @@ export const verificationColors: Record<
   none: "#888888",
   blue: "#2583EE",
   gold: "#D4A72C",
-  platinum: "#A6ADB9",
+  platinum: "#236344",
 };
 
 export function isVerificationTier(

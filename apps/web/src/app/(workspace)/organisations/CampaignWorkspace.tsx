@@ -8,6 +8,7 @@ import {
 } from 'react';
 
 import { supabase } from '../../../lib/supabase';
+import { normaliseCampaignHashtags } from '../../../lib/campaignInput';
 
 import {
   captureOrganisationSession,
@@ -482,6 +483,22 @@ export default function CampaignWorkspace({
 
     if (!editor || !input.name.trim()) return;
 
+    try {
+      normaliseCampaignHashtags(input.hashtag);
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : 'Invalid hashtags.'
+      );
+      return;
+    }
+
+    if (input.endDate && !input.startDate) {
+      setError('Enter a start date before the end date.');
+      return;
+    }
+
     if (
       input.startDate &&
       input.endDate &&
@@ -595,7 +612,9 @@ export default function CampaignWorkspace({
       if (!currentOperation(current)) return;
 
       await navigator.clipboard.writeText(
-        latest.campaign_reference
+        latest.status === 'published' && latest.visibility === 'private'
+          ? latest.campaign_reference
+          : latest.short_reference ?? latest.campaign_reference
       );
 
       if (currentOperation(current)) {
@@ -775,12 +794,12 @@ export default function CampaignWorkspace({
             </label>
 
             <label>
-              Hashtag
+              Hashtags
               <input
-                maxLength={101}
+                maxLength={1019}
                 value={input.hashtag}
                 onChange={e => change('hashtag', e.target.value)}
-                placeholder="#SummerLaunch"
+                placeholder="#SummerLaunch #Fashion"
               />
             </label>
 
@@ -919,7 +938,7 @@ export default function CampaignWorkspace({
 
             {editor === 'create' && (
               <p className={styles.hint}>
-                New campaigns are saved as private drafts.
+                Publish your campaign to make it public and open accreditation requests.
               </p>
             )}
 
@@ -1020,7 +1039,12 @@ export default function CampaignWorkspace({
           <div className={styles.reference}>
             <strong>Campaign reference</strong>
 
-            <code>{selected.campaign_reference}</code>
+            <code>{
+              selected.status === 'published' &&
+              selected.visibility === 'private'
+                ? selected.campaign_reference
+                : selected.short_reference ?? selected.campaign_reference
+            }</code>
 
             <button
               className={styles.secondary}
@@ -1078,10 +1102,10 @@ export default function CampaignWorkspace({
                   className={styles.primary}
                   disabled={busy}
                   onClick={() => void changeStatus(
-                    'published', 'private', false
+                    'published', 'public', true
                   )}
                 >
-                  Publish privately
+                  Publish campaign
                 </button>
               )}
 

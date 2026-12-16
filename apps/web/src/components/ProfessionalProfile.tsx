@@ -17,6 +17,8 @@ import {
   getMyManualCampaigns,
 } from '../lib/manualCampaigns';
 import PublicStudio from './PublicStudio';
+import PublicCampaigns from './PublicCampaigns';
+import { getPublicCreatorCampaigns } from '../lib/publicCreatorCampaigns';
 import socialStyles from './SocialProfile.module.css';
 
 
@@ -140,6 +142,8 @@ export default function ProfessionalProfile({
   const [activeTab, setActiveTab] =
     useState<ProfileTab>('studio');
 
+  const [signedIn, setSignedIn] = useState(false);
+
   const [campaignCount, setCampaignCount] =
     useState<number | null>(null);
 
@@ -147,8 +151,6 @@ export default function ProfessionalProfile({
     useState(0);
 
   useEffect(() => {
-    if (!ownerMode) return;
-
     let active = true;
     let generation = 0;
     let timer: number | undefined;
@@ -160,9 +162,26 @@ export default function ProfessionalProfile({
         const { data, error } =
           await supabase.auth.getSession();
 
-        if (error || !data.session) {
-          throw new Error('Session unavailable.');
+        if (error) throw error;
+
+        if (!ownerMode) {
+          const expected = await captureMediaSession();
+          const result = await getPublicCreatorCampaigns(
+            handle, 1, 0, expected
+          );
+
+          if (
+            active &&
+            current === generation &&
+            document.visibilityState === 'visible'
+          ) {
+            setCampaignCount(result.total);
+          }
+
+          return;
         }
+
+        if (!data.session) throw new Error('Session unavailable.');
 
         const session = {
           user: { id: data.session.user.id },
@@ -224,7 +243,10 @@ export default function ProfessionalProfile({
 
     schedule();
 
+    const interval = window.setInterval(schedule, 60000);
+
     return () => {
+      window.clearInterval(interval);
       active = false;
       generation += 1;
       window.clearTimeout(timer);
@@ -286,6 +308,8 @@ export default function ProfessionalProfile({
 
       try {
         const session = await captureMediaSession();
+
+        if (mounted) setSignedIn(Boolean(session));
 
         const { data, error } =
           await supabase.rpc(
@@ -647,7 +671,7 @@ export default function ProfessionalProfile({
           RateCard.
         </Link>
 
-        {!ownerMode && (
+        {!ownerMode && !signedIn && (
           <div style={styles.navigation}>
 
           <Link
@@ -818,10 +842,9 @@ export default function ProfessionalProfile({
                     <SocialRelationship
           key={profile.identity_id + '-social'}
           identityId={profile.identity_id}
-          campaignCount={ownerMode ? campaignCount : undefined}
+          campaignCount={campaignCount}
           onCampaignsClick={
-            ownerMode
-              ? () => {
+              () => {
                   setActiveTab('campaigns');
 
                   window.requestAnimationFrame(() => {
@@ -833,7 +856,6 @@ export default function ProfessionalProfile({
                       });
                   });
                 }
-              : undefined
           }
         />
 
@@ -926,7 +948,12 @@ export default function ProfessionalProfile({
                   setCampaignRevision(value => value + 1)
                 }
               />
-            ) : undefined
+            ) : (
+              <PublicCampaigns
+                key={profile.identity_id}
+                handle={profile.handle}
+              />
+            )
           }
           overview={
             <>
@@ -1121,7 +1148,7 @@ export default function ProfessionalProfile({
 
         {/* Profile footer */}
 
-        {!ownerMode && (
+        {!ownerMode && !signedIn && (
         <footer style={styles.footer}>
 
           <p style={styles.footerBrand}>
